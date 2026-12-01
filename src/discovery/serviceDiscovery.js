@@ -13,14 +13,15 @@ const CONNECT_SERVICE = '_adb-tls-connect._tcp';
  * Finds the announced services of a type, through the adb server and our own mDNS query.
  * @param {string} serviceType - {@link PAIRING_SERVICE} or {@link CONNECT_SERVICE}.
  * @param {function(import('../types').Device): boolean} isWanted - Filter for the wanted devices.
+ * @param {number} listenSeconds - How long our own mDNS query listens for answers.
  * @returns {Promise<Array<import('../types').Device>>} The wanted devices, without duplicates.
  */
-async function findServices(serviceType, isWanted) {
+async function findServices(serviceType, isWanted, listenSeconds) {
   const isUsable = device => Boolean(device.address && device.port) && isWanted(device);
 
-  // Our own query always listens for ~3 seconds while adb answers right away, so adb's results
-  // are used as soon as they include the wanted device.
-  const mdnsSearch = mDnsSd.discover({ name: `${serviceType}.local` })
+  // Our own query always listens for the whole time while adb answers right away, so adb's
+  // results are used as soon as they include the wanted device.
+  const mdnsSearch = mDnsSd.discover({ name: `${serviceType}.local`, wait: listenSeconds })
     .then(list => list.map(service => getDevice(service, serviceType)))
     .catch(() => []);
   const adbServices = (await getAdbMdnsServices(serviceType)).filter(isUsable);
@@ -39,16 +40,17 @@ async function findServices(serviceType, isWanted) {
  * @param {string} serviceType - {@link PAIRING_SERVICE} or {@link CONNECT_SERVICE}.
  * @param {Object} [options]
  * @param {function(import('../types').Device): boolean} [options.isWanted] - Filter for the wanted devices.
- * @param {number} [options.maxRetries] - Number of searches; each one takes up to ~4 seconds.
+ * @param {number} [options.maxRetries] - Number of searches; each one takes up to listenSeconds.
+ * @param {number} [options.listenSeconds] - How long each search listens for mDNS answers.
  * @param {number} [options.retryDelay] - Pause between searches in milliseconds.
  * @param {AbortSignal} [options.signal] - Stops the search when aborted.
  * @returns {Promise<Array<import('../types').Device>>} The wanted devices, or an empty list.
  */
-async function waitForServices(serviceType, { isWanted = () => true, maxRetries = 5, retryDelay = 1000, signal } = {}) {
+async function waitForServices(serviceType, { isWanted = () => true, maxRetries = 5, listenSeconds = 3, retryDelay = 1000, signal } = {}) {
   for (let retry = 0; retry < maxRetries && !signal?.aborted; retry++) {
     if (retry > 0) await wait(retryDelay);
 
-    const devices = await findServices(serviceType, isWanted);
+    const devices = await findServices(serviceType, isWanted, listenSeconds);
     if (devices.length > 0) return devices;
   }
   return [];

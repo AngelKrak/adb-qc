@@ -124,6 +124,27 @@ async function isAdbPort(host, port, timeout = 1500) {
 }
 
 /**
+ * Checks if a host is on the network. A refused connection also counts, since only a live
+ * host answers with a reset; a host that is gone lets the connection time out.
+ * @param {string} host - The IP address.
+ * @param {number} port - Any port of the host.
+ * @param {number} timeout - Timeout in milliseconds.
+ * @returns {Promise<boolean>}
+ */
+function isHostOnline(host, port, timeout = 1500) {
+  return new Promise(resolve => {
+    const socket = net.connect({ host, port });
+    const done = online => {
+      socket.destroy();
+      resolve(online);
+    };
+    socket.setTimeout(timeout, () => done(false));
+    socket.once('connect', () => done(true));
+    socket.once('error', error => done(error.code === 'ECONNREFUSED'));
+  });
+}
+
+/**
  * Finds the Wireless debugging port of a device by scanning its ports.
  * @param {string} host - The IP address of the device.
  * @param {Object} options - Search options.
@@ -144,4 +165,4 @@ async function findAdbPort(host, { preferredPort, signal } = {}) {
   return index === -1 ? null : openPorts[index];
 }
 
-module.exports = { buildConnectPacket, isAdbResponse, scanOpenPorts, isAdbPort, findAdbPort };
+module.exports = { buildConnectPacket, isAdbResponse, scanOpenPorts, isAdbPort, isHostOnline, findAdbPort };

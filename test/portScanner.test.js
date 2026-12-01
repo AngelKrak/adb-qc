@@ -1,7 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const net = require('net');
-const { buildConnectPacket, isAdbResponse, scanOpenPorts, isAdbPort, findAdbPort } = require('../src/utils/portScanner');
+const { buildConnectPacket, isAdbResponse, scanOpenPorts, isAdbPort, isHostOnline, findAdbPort } = require('../src/utils/portScanner');
 
 const A_STLS = 0x534c5453;
 
@@ -81,4 +81,14 @@ test('findAdbPort returns the preferred port without scanning when adbd answers 
   } finally {
     adb.server.close();
   }
+});
+
+test('isHostOnline counts a refused connection as online', async () => {
+  const net = require('net');
+  const server = net.createServer();
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  assert.equal(await isHostOnline('127.0.0.1', port), true);
+  await new Promise(resolve => server.close(resolve));
+  assert.equal(await isHostOnline('127.0.0.1', port), true);
 });

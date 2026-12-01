@@ -1,4 +1,4 @@
-const { findAdbPort } = require('../utils/portScanner');
+const { findAdbPort, isAdbPort, isHostOnline } = require('../utils/portScanner');
 const { getSavedDevices } = require('../utils/configStore');
 
 /**
@@ -17,4 +17,24 @@ async function findDeviceByPorts(address, signal) {
   return port ? { address, port } : null;
 }
 
-module.exports = { findDeviceByPorts };
+/**
+ * Port probed when no port was saved: any port works, a live host refuses it right away.
+ */
+const FALLBACK_PROBE_PORT = 5555;
+
+/**
+ * Checks a phone connected before: whether adbd still answers on its saved port, or at least
+ * the phone is still on the network (its port changed), or it is gone.
+ * @param {{address: string, port: number|null}} device - The saved phone.
+ * @returns {Promise<'adb'|'online'|'offline'>}
+ */
+async function probeSavedDevice({ address, port }) {
+  const [adb, online] = await Promise.all([
+    port ? isAdbPort(address, port) : false,
+    isHostOnline(address, port || FALLBACK_PROBE_PORT)
+  ]);
+  if (adb) return 'adb';
+  return online ? 'online' : 'offline';
+}
+
+module.exports = { findDeviceByPorts, probeSavedDevice };

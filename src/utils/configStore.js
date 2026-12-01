@@ -1,6 +1,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { staleAddressesOf } = require('./deviceIdentity');
 
 const CONFIG_FILE = path.join(os.homedir(), '.config', 'adb-qc', 'config.json');
 
@@ -85,6 +86,36 @@ function saveDeviceModel(keys, model) {
 }
 
 /**
+ * Returns what is known about each device: mDNS names by IP address and models.
+ * @returns {{names: Object<string, string>, models: Object<string, string>}}
+ */
+function getKnownDevices() {
+  const { names = {}, models = {} } = readConfig();
+  return { names, models };
+}
+
+/**
+ * Saves the mDNS name of the phone at an address, and forgets the addresses it had before,
+ * so a phone whose IP changed is not listed once per old IP.
+ * @param {string} address - The current IP address of the phone.
+ * @param {string} name - Its mDNS name, e.g. 'adb-1ef6d377-UtpUVU'.
+ */
+function saveDeviceName(address, name) {
+  const config = readConfig();
+  const names = { ...config.names, [address]: name };
+  const ports = { ...config.ports };
+  const models = { ...config.models };
+
+  const stale = staleAddressesOf(name, address, Object.keys(ports), { names, models });
+  stale.forEach(oldAddress => {
+    delete ports[oldAddress];
+    delete models[oldAddress];
+    delete names[oldAddress];
+  });
+  writeConfig({ ...config, names, ports, models });
+}
+
+/**
  * Returns the last answer of the npm registry about the latest version.
  * @returns {{checkedAt: number, latest: string}|null}
  */
@@ -106,6 +137,8 @@ module.exports = {
   getSavedDevices,
   getDeviceModels,
   saveDeviceModel,
+  getKnownDevices,
+  saveDeviceName,
   getUpdateCheck,
   saveUpdateCheck,
 };

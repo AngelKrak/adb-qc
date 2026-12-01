@@ -1,10 +1,9 @@
 const { CONNECT_SERVICE, waitForServices } = require('../discovery/serviceDiscovery');
-const { findDeviceByPorts } = require('../discovery/portSearch');
+const { findDeviceByPorts, probeSavedDevice } = require('../discovery/portSearch');
 const { buildConnectChoices } = require('../discovery/connectChoices');
 const { connectAndRemember } = require('../connection/connect');
 const { chooseConnectOption, askAddress } = require('../cli/prompts');
-const { isAdbPort } = require('../utils/portScanner');
-const { getLastDevice, getSavedDevices, getDeviceModels } = require('../utils/configStore');
+const { getLastDevice, getSavedDevices, getKnownDevices } = require('../utils/configStore');
 const { firstFound } = require('../utils/async');
 const { t } = require('../i18n');
 
@@ -37,18 +36,17 @@ async function askForDevice(initial) {
 async function chooseFromList() {
   const lastAddress = getLastDevice()?.address || null;
   const [discovered, saved] = await Promise.all([
-    waitForServices(CONNECT_SERVICE, { maxRetries: 2 }),
-    Promise.all(getSavedDevices().map(async device => ({
-      ...device,
-      reachable: device.port ? await isAdbPort(device.address, device.port) : false
-    })))
+    // One short search is enough here: phones answer mDNS within a few hundred milliseconds, and
+    // the saved phones are listed anyway.
+    waitForServices(CONNECT_SERVICE, { maxRetries: 1, listenSeconds: 2 }),
+    Promise.all(getSavedDevices().map(async device => ({ ...device, status: await probeSavedDevice(device) })))
   ]);
 
   const choices = buildConnectChoices({
     discovered,
     saved,
     lastAddress,
-    models: getDeviceModels(),
+    known: getKnownDevices(),
     labels: { lastUsed: t('lastUsed'), findPort: t('findPort'), manualEntry: t('manualEntry') }
   });
 

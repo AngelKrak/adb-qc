@@ -4,7 +4,7 @@ const {
   getConnectedSerials,
   getDeviceModel
 } = require('../utils/adbUtils');
-const { saveLastDevice, saveDeviceModel } = require('../utils/configStore');
+const { saveLastDevice, saveDeviceModel, saveDeviceName } = require('../utils/configStore');
 const { CONNECT_SERVICE } = require('../discovery/serviceDiscovery');
 const { wait } = require('../utils/async');
 const { t } = require('../i18n');
@@ -47,11 +47,11 @@ async function waitForAdbAutoConnect(device) {
 }
 
 /**
- * Saves the model of a connected phone, shown later in the device list.
+ * Saves the model and mDNS name of a connected phone, used later in the device list.
  * @param {import('../types').Device} device - The connected phone.
  * @returns {Promise<void>}
  */
-async function rememberModel(device) {
+async function rememberDevice(device) {
   const services = await getAdbMdnsServices(CONNECT_SERVICE);
   const serial = await findConnectedSerial(device, services);
   if (!serial) return;
@@ -59,6 +59,9 @@ async function rememberModel(device) {
   const model = await getDeviceModel(serial);
   const mdnsName = serial.includes('._adb-tls-connect') ? serial.split('.')[0] : null;
   if (model) saveDeviceModel([device.deviceName, mdnsName, device.address], model);
+
+  const name = mdnsName || device.deviceName;
+  if (name) saveDeviceName(device.address, name);
 }
 
 /**
@@ -76,7 +79,7 @@ async function connectAndRemember(device) {
   }
   console.log(t('connected', { device: target }));
   saveLastDevice(device);
-  await rememberModel(device);
+  await rememberDevice(device);
 }
 
 module.exports = { connectAndRemember };

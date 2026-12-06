@@ -1,5 +1,6 @@
 const { execFile } = require('child_process');
 const { t } = require('../i18n');
+const { isLocalNetworkBlocked, bridgedTarget } = require('./lanRelay');
 
 /**
  * Minimum adb version with support for wireless pairing (adb pair).
@@ -77,9 +78,11 @@ async function restartAdbServer() {
  * @param {boolean} serverRestarted - Indicates if the adb server was already restarted.
  * @returns {Promise<void>}
  */
-async function pair(device, code, serverRestarted = false) {
+async function pair(device, code, serverRestarted = false, viaRelay = false) {
+  const target = (viaRelay && (await notifiedBridge(device))) ||
+    { address: device.address, port: device.port };
   try {
-    const { stdout } = await runAdb(['pair', `${device.address}:${device.port}`, code]);
+    const { stdout } = await runAdb(['pair', `${target.address}:${target.port}`, code]);
     if (!/successfully paired/i.test(stdout)) {
       throw new Error(stdout.trim() || t('unknownPairingError'));
     }
@@ -88,8 +91,31 @@ async function pair(device, code, serverRestarted = false) {
       await restartAdbServer();
       return pair(device, code, true);
     }
+    if (!viaRelay && isLocalNetworkBlocked(error.message)) {
+      console.warn(t('relayNotice'));
+      return pair(device, code, serverRestarted, true);
+    }
+    if (viaRelay) {
+      const extra = target.wasBridged ? t('relayFailedHint')
+        : (isLocalNetworkBlocked(error.message) ? t('localNetworkHint') : null);
+      if (extra) throw new Error(`${error.message}\n${extra}`, { cause: error });
+    }
     throw error;
   }
+}
+
+/**
+ * Builds the relayed target for a retry, saying so out loud instead of failing silently.
+ * @param {import('../types').Device} device - The phone to bridge to.
+ * @returns {Promise<{address: string, port: number, wasBridged: boolean}|null>} Null when no bridge could stand up.
+ */
+async function notifiedBridge(device) {
+  const target = await bridgedTarget(device.address, device.port);
+  if (!target) {
+    console.warn(t('relayUnavailable'));
+    return null;
+  }
+  return { ...target, wasBridged: true };
 }
 
 /**
@@ -98,15 +124,32 @@ async function pair(device, code, serverRestarted = false) {
  * @returns {Promise<void>}
  * @throws {Error} With adb's output when the phone can't be reached or rejects the connection.
  */
-async function connectToDevice(device) {
-  const { stdout } = await runAdb(['connect', `${device.address}:${device.port}`]);
-  const output = stdout.trim();
-
-  if (!/^(already )?connected to/.test(output)) {
-    // The phone answers but rejects the connection when this computer is not paired with it.
-    const hint = /^failed to connect/.test(output) ? `\n${t('notPairedHint')}` : '';
-    throw new Error((output || t('unknownConnectionError')) + hint);
+async function connectToDevice(device, viaRelay = false) {
+  const target = (viaRelay && (await notifiedBridge(device))) ||
+    { address: device.address, port: device.port };
+  let output;
+  try {
+    const { stdout } = await runAdb(['connect', `${target.address}:${target.port}`]);
+    output = stdout.trim();
+  } catch (error) {
+    output = error.message;
   }
+
+  if (/^(already )?connected to/.test(output)) return;
+  if (!viaRelay && isLocalNetworkBlocked(output)) {
+    console.warn(t('relayNotice'));
+    return connectToDevice(device, true);
+  }
+
+  if (viaRelay) {
+    if (isLocalNetworkBlocked(output)) {
+      throw new Error((output || t('unknownConnectionError')) + `\n${t('localNetworkHint')}`);
+    }
+    const relayHint = target.wasBridged ? `\n${t('relayFailedHint')}` : `\n${t('notPairedHint')}`;
+    throw new Error((output || t('unknownConnectionError')) + relayHint);
+  }
+  const hint = /^failed to connect/.test(output) ? `\n${t('notPairedHint')}` : '';
+  throw new Error((output || t('unknownConnectionError')) + hint);
 }
 
 /**

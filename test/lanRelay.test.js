@@ -30,7 +30,19 @@ test('bridgedTarget refuses invalid and unsafe ports', async () => {
   assert.equal(await bridgedTarget('192.168.2.85', '5555; touch /tmp/relay-probe'), null, 'port injection');
 });
 
-test('bridgedTarget stands up a working relay to a loopback listener', { skip: process.platform === 'win32' }, async () => {
+// The bridge runs /bin/sh + nc with macOS dialects; on other platforms the
+// orphan netcat would hang the test runner for hours (live lessons from CI,
+// Ubuntu 6-hour timeouts), so the real-bridge test is darwin-only. The
+// platform refusal itself is covered by the test below on every OS.
+function withPlatform(platform, run) {
+  const realPlatform = process.platform;
+  Object.defineProperty(process, 'platform', { value: platform, configurable: true });
+  return run().finally(() => {
+    Object.defineProperty(process, 'platform', { value: realPlatform, configurable: true });
+  });
+}
+
+test('bridgedTarget stands up a working relay to a loopback listener', { skip: process.platform !== 'darwin' }, async () => {
   const net = require('node:net');
   const sockets = [];
   const echo = net.createServer(socket => { sockets.push(socket); socket.pipe(socket); });
@@ -53,4 +65,20 @@ test('bridgedTarget stands up a working relay to a loopback listener', { skip: p
   stopBridges();
   for (const socket of sockets) socket.destroy();
   echo.close();
+});
+
+test('bridgedTarget refuses to relay off darwin', async () => {
+  await withPlatform('linux', async () => {
+    const cp = require('child_process');
+    const realSpawn = cp.spawn;
+    let spawned = false;
+    cp.spawn = () => { spawned = true; return null; };
+    try {
+      const target = await bridgedTarget('192.168.2.85', 37405);
+      assert.equal(target, null, 'no bridge may stand up on a non-darwin platform');
+      assert.equal(spawned, false, 'not even a process may be spawned off darwin');
+    } finally {
+      cp.spawn = realSpawn;
+    }
+  });
 });

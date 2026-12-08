@@ -29,8 +29,12 @@ const settle = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 // Windows and Linux report "No route to host" for ordinary reasons (phone
 // off, wrong subnet), and only darwin can run the relay's /bin/sh + nc, so
-// the caller gates retries on darwin before asking for a bridge.
+// the bridge refuses to stand up anywhere else. The callers also gate their
+// retries on darwin; this is the belt to that braces.
 function spawnBridge(address, port) {
+  if (process.platform !== 'darwin') {
+    return Promise.resolve(null);
+  }
   if (!isIp(address) || !Number.isInteger(port) || port < 1 || port > 65535) {
     return Promise.resolve(null);
   }

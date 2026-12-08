@@ -70,9 +70,15 @@ async function restartAdbServer() {
   await runAdb(['start-server']);
 }
 
+// The relay retry is darwin-only: the gate's signatures also occur on other
+// platforms for an ordinary unreachable phone, and only macOS runs the relay.
+const canRelay = process.platform === 'darwin';
+
 /**
  * Pairs a device using adb pair with the given pairing code.
  * If the adb server is too old to support pairing, it is restarted once.
+ * On macOS, a dial blocked by the Local Network permission is retried once
+ * through the loopback relay.
  * @param {import('../types').Device} device - The phone showing the pairing code or QR screen.
  * @param {string} code - The pairing code or QR password.
  * @param {boolean} serverRestarted - Indicates if the adb server was already restarted.
@@ -91,7 +97,7 @@ async function pair(device, code, serverRestarted = false, viaRelay = false) {
       await restartAdbServer();
       return pair(device, code, true);
     }
-    if (!viaRelay && isLocalNetworkBlocked(error.message)) {
+    if (!viaRelay && canRelay && isLocalNetworkBlocked(error.message)) {
       console.warn(t('relayNotice'));
       return pair(device, code, serverRestarted, true);
     }
@@ -120,6 +126,8 @@ async function notifiedBridge(device) {
 
 /**
  * Connects to a phone with `adb connect`.
+ * On macOS, a dial blocked by the Local Network permission is retried once
+ * through the loopback relay.
  * @param {import('../types').Device} device - The phone, with its connect port.
  * @returns {Promise<void>}
  * @throws {Error} With adb's output when the phone can't be reached or rejects the connection.
@@ -136,7 +144,7 @@ async function connectToDevice(device, viaRelay = false) {
   }
 
   if (/^(already )?connected to/.test(output)) return;
-  if (!viaRelay && isLocalNetworkBlocked(output)) {
+  if (!viaRelay && canRelay && isLocalNetworkBlocked(output)) {
     console.warn(t('relayNotice'));
     return connectToDevice(device, true);
   }

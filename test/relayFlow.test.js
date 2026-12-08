@@ -184,3 +184,60 @@ test('untouched failures keep their original wording', async () => {
     rig.restore();
   }
 });
+
+// "No route to host" is the macOS gate's signature there, but on Windows and
+// Linux an ordinary unreachable phone prints the same line, and /bin/sh does
+// not exist to serve the relay. The retry must never run off darwin.
+function withPlatform(platform, run) {
+  const realPlatform = process.platform;
+  Object.defineProperty(process, 'platform', { value: platform, configurable: true });
+  return run().finally(() => {
+    Object.defineProperty(process, 'platform', { value: realPlatform, configurable: true });
+  });
+}
+
+test('pair does not relay off darwin, even when adb prints the gate signature', async () => {
+  await withPlatform('win32', async () => {
+    const rig = freshAdbUtils({
+      adbResults: [{ error: GATE_PAIR_ERROR }],
+      bridgeOutcome: 'alive'
+    });
+    try {
+      const device = { address: '192.168.2.85', port: 41233 };
+      await assert.rejects(rig.utils.pair(device, '896837'), error => {
+        assert.match(error.message, /protocol fault/);
+        assert.equal(/Local Network|relay/.test(error.message), false,
+          'no relay or gate wording for a plain pairing failure');
+        return true;
+      });
+      const pairCalls = rig.calls().filter(call => call.args[0] === 'pair');
+      assert.equal(pairCalls.length, 1, 'exactly one dial: no relay attempt off darwin');
+      assert.equal(rig.calls().some(call => call.bridge), false, 'no bridge process spawned off darwin');
+    } finally {
+      rig.restore();
+    }
+  });
+});
+
+test('connect does not relay off darwin, even when adb prints the gate signature', async () => {
+  await withPlatform('win32', async () => {
+    const rig = freshAdbUtils({
+      adbResults: [{ error: GATE_CONNECT_ERROR }],
+      bridgeOutcome: 'alive'
+    });
+    try {
+      const device = { address: '192.168.2.85', port: 37405 };
+      await assert.rejects(rig.utils.connectToDevice(device), error => {
+        assert.match(error.message, /No route to host/);
+        assert.equal(/Local Network|relay/.test(error.message), false,
+          'no relay or gate wording for a plain connection failure');
+        return true;
+      });
+      const connectCalls = rig.calls().filter(call => call.args[0] === 'connect');
+      assert.equal(connectCalls.length, 1, 'exactly one dial: no relay attempt off darwin');
+      assert.equal(rig.calls().some(call => call.bridge), false, 'no bridge process spawned off darwin');
+    } finally {
+      rig.restore();
+    }
+  });
+});

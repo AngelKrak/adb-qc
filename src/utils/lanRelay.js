@@ -10,15 +10,26 @@ const GATE_SIGNATURE =
 
 const bridges = new Map();
 let nextPort = 54200 + Math.floor(Math.random() * 500);
+let initialized = false;
 
 const isIp = value => /^\d+\.\d+\.\d+\.\d+$/.test(String(value || ''));
 
+/**
+ * Recognizes the adb output produced when the macOS Local Network permission
+ * blocks the server's dial: the honest EHOSTUNREACH text, and the protocol
+ * fault the adb client prints when the server cannot open the pairing client.
+ * @param {string} output - adb output (stdout or an error message).
+ * @returns {boolean}
+ */
 function isLocalNetworkBlocked(output) {
   return GATE_SIGNATURE.test(String(output || ''));
 }
 
 const settle = ms => new Promise(resolve => setTimeout(resolve, ms));
 
+// Windows and Linux report "No route to host" for ordinary reasons (phone
+// off, wrong subnet), and only darwin can run the relay's /bin/sh + nc, so
+// the caller gates retries on darwin before asking for a bridge.
 function spawnBridge(address, port) {
   if (!isIp(address) || !Number.isInteger(port) || port < 1 || port > 65535) {
     return Promise.resolve(null);
@@ -44,7 +55,16 @@ function spawnBridge(address, port) {
     child.exitCode === null ? { child, localPort, fifo } : null);
 }
 
+/**
+ * Returns a loopback target for the phone, standing up the relay on first
+ * use. Only plain IPv4 literals and integer ports reach the shell; anything
+ * else is refused and null is returned.
+ * @param {string} address - The phone's IPv4 address.
+ * @param {number} port - The phone's port.
+ * @returns {Promise<{address: string, port: number}|null>} Null when the target is unsafe or the bridge failed to start.
+ */
 async function bridgedTarget(address, port) {
+  activateOnce();
   const key = `${address}:${port}`;
   let bridge = bridges.get(key);
   if (!bridge) {
@@ -69,17 +89,28 @@ function sweepStaleFifos() {
   } catch (sweepError) { /* tmpdir unreadable: nothing to sweep */ }
 }
 
-sweepStaleFifos();
+// Side effects (tmpdir sweep, exit hook) wait for the first bridge: most
+// runs never relay, and platforms without the relay should not pay for it.
+function activateOnce() {
+  if (initialized) return;
+  initialized = true;
+  sweepStaleFifos();
+  process.on('exit', () => {
+    // A live bridge outlives this process: it backs an active device session and
+    // tears itself down when adb disconnects (nc -l exits, its peer dies on EPIPE).
+    for (const bridge of bridges.values()) {
+      if (bridge.child.exitCode === null) continue;
+      try { fs.unlinkSync(bridge.fifo); } catch (error) { /* already gone */ }
+    }
+  });
+}
 
-process.on('exit', () => {
-  // A live bridge outlives this process: it backs an active device session and
-  // tears itself down when adb disconnects (nc -l exits, its peer dies on EPIPE).
-  for (const bridge of bridges.values()) {
-    if (bridge.child.exitCode === null) continue;
-    try { fs.unlinkSync(bridge.fifo); } catch (error) { /* already gone */ }
-  }
-});
-
+/**
+ * Tears down every bridge this process started, killing the pipelines and
+ * removing their fifos. Used by tests; live bridges are owned by adb's
+ * session, not by the CLI's lifetime, and end with it.
+ * @returns {void}
+ */
 function stopBridges() {
   for (const [key, bridge] of bridges) {
     bridges.delete(key);

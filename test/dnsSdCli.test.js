@@ -100,3 +100,52 @@ test('discover drops a record that is withdrawn by goodbye and never re-announce
   const services = await discover({ name: '_adb-tls-connect._tcp.local', wait: 1 }, deps);
   assert.equal(services.length, 0, 'a withdrawn record must not linger with a dead port');
 });
+
+// Production calls discover() with no injection at all; a lookup seam that
+// only works when tests pass their own spawn is a crash on every real Mac.
+test('discover resolves lookups with the same spawn it uses for browsing, with no deps injected', async () => {
+  const cp = require('child_process');
+  const spawned = [];
+  const realSpawn = cp.spawn;
+  cp.spawn = (cmd, args) => {
+    const child = (args[0] === '-L')
+      ? fakeChild([{ delayMs: 10, lines: [
+        'adb-9ba13e32-dQqyGX._adb-tls-connect._tcp.local. can be reached at 192.168.2.85.:38545 (interface 15)'] }])
+      : fakeChild([{ delayMs: 0, lines: [BROWSE_HEADER,
+        '16:03:15.451  Add        2  15 local.               _adb-tls-connect._tcp. adb-9ba13e32-dQqyGX'] }]);
+    spawned.push({ args, child });
+    return child;
+  };
+  try {
+    const services = await discover({ name: '_adb-tls-connect._tcp.local', wait: 1 });
+    assert.equal(spawned.length, 2, 'browse and lookup both go through the real spawn seam');
+    assert.equal(services.length, 1, 'the record resolves with no injection at all');
+    assert.equal(services[0].address, '192.168.2.85');
+  } finally {
+    cp.spawn = realSpawn;
+  }
+});
+
+// A lookup still in flight when the search ends must be killed with it,
+// or it keeps the CLI alive for its own timeout.
+test('discover kills an unresolved lookup child when the search ends', async () => {
+  let lookupChild = null;
+  const deps = {
+    spawn: (cmd, args) => {
+      if (args[0] === '-B') {
+        return fakeChild([{ delayMs: 0, lines: [BROWSE_HEADER,
+          '16:03:15.451  Add        2  15 local.               _adb-tls-connect._tcp. adb-9ba13e32-dQqyGX'] }]);
+      }
+      if (args[0] === '-L') {
+        lookupChild = fakeChild([{ delayMs: 10, lines: ['no reachable data yet: slow lookup'] }]);
+        return lookupChild;
+      }
+      return new EventEmitter();
+    }
+  };
+
+  await discover({ name: '_adb-tls-connect._tcp.local', wait: 1 }, deps);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(lookupChild && lookupChild.killed, true,
+    'an unresolved lookup child is killed when the search ends');
+});

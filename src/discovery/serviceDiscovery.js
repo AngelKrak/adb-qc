@@ -5,9 +5,10 @@ const { getAdbMdnsServices } = require('../utils/adbUtils');
 const { wait } = require('../utils/async');
 
 /**
- * On macOS, own Multicast DNS goes through the system's `dns-sd` command
- * (backed by mDNSResponder) when the process has no Local Network permission,
- * which silently blocks raw multicast sockets instead of reporting an error.
+ * On darwin, own Multicast DNS goes through the system's `dns-sd` command
+ * (backed by mDNSResponder) instead of node-dns-sd: mDNSResponder keeps
+ * seeing phones when the Local Network permission blocks this process, which
+ * silently blocks raw multicast sockets before a pairing can be observed.
  * @type {{ discover: (params: { name: string, wait?: number }) => Promise<Array<Object>> }}
  */
 const mdnsQuery = process.platform === 'darwin' ? dnsSdCli : mDnsSd;

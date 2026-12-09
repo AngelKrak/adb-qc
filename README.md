@@ -163,6 +163,10 @@ macOS asks for the **Local Network** permission per app, but a terminal multiple
 
 Known limitation: the relay accepts the first connection and stays up as long as adb keeps the device connected. If adb reconnects later (device sleep, `adb kill-server`), run `adb-qc --connect` again and a fresh relay starts.
 
+### Connecting to a phone over Tailscale (optional)
+
+If your phone is a peer in your tailnet and you want the connection to survive network changes, run with `ADB_QC_PREFER_TAILNET=1` on macOS: adb-qc matches the phone's name against your Tailscale peers (once per search) and prefers the peer's tailnet IPv4, keeping the wireless debugging port. If nothing matches, or more than one peer could be the phone, the LAN address is used. macOS only: the preference lives in the `dns-sd` discovery path. Off by default: without the flag, Tailscale is never run and addresses are exactly as before. Connecting over the tailnet itself works everywhere: `adb connect` to a 100.x address succeeds on Windows and Linux too, so pairing once with the phone's tailnet IP on any platform is remembered and connects like any other address.
+
 ### Pairing works but it doesn't connect
 
 Recent adb versions connect paired devices automatically. Check with `adb devices` whether it is already listed; if not, run `adb-qc --connect`.

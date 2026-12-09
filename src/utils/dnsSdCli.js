@@ -1,7 +1,9 @@
 const childProcess = require('child_process');
 const dns = require('dns');
+const { peerIpFromPeers, tailnetPeers } = require('./tailscale');
 
 const LOOKUP_TIMEOUT_MS = 5000;
+const TXT_GRACE_MS = 500;
 
 /**
  * Splits "<service>.local" into { service, domain }.
@@ -33,14 +35,31 @@ function parseBrowseLine(line, service) {
 }
 
 /**
- * Resolves one announced instance with `dns-sd -L` into an address and port.
- * The same spawn function the browse used must be passed in, so the caller
- * controls all child processes from one place.
+ * Extracts the phone's given_name from the TXT lines of `dns-sd -L`.
+ * dns-sd prints display names with backslash-escaped spaces, and the
+ * TXT record continues on the same line after a plain space, so the first
+ * unescaped space ends the value. Anything absent is an empty string.
+ * @param {string} output - The accumulated lookup output.
+ * @returns {string}
+ */
+function givenNameFromTxt(output) {
+  const at = output.indexOf('given_name=');
+  if (at === -1) return '';
+  const rest = output.slice(at + 'given_name='.length);
+  const token = rest.split(/(?<!\\) /)[0];
+  return token.replace(/\\(.)/g, '$1');
+}
+
+/**
+ * Resolves one announced instance with `dns-sd -L` into address, port and
+ * the phone's given_name. Waits briefly after the address line for the TXT
+ * lines (some phones ship them in a separate packet), bounded by
+ * LOOKUP_TIMEOUT_MS either way.
  * @param {string} instance - The mDNS instance name, e.g. 'adb-9ba13e32-dQqyGX'.
  * @param {{service: string, domain: string}} parts - From parseServiceName.
  * @param {Function} spawnFn - The spawn function to use for the lookup child.
  * @param {import('child_process').ChildProcess[]} children - Live children; the lookup is added so the caller can kill it.
- * @returns {Promise<{fqdn: string, address: string, port: number}|null>}
+ * @returns {Promise<{fqdn: string, address: string, port: number, givenName: string}|null>}
  */
 function resolveInstance(instance, parts, spawnFn, children) {
   return new Promise(resolve => {
@@ -48,18 +67,20 @@ function resolveInstance(instance, parts, spawnFn, children) {
     children.push(child);
     let output = '';
     let settled = false;
+    let graceTimer = null;
 
     const finish = () => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      if (graceTimer) clearTimeout(graceTimer);
       child.kill();
       const reached = /can be reached at (\S+?):(\d+) /.exec(output);
       if (!reached) return resolve(null);
       const fqdn = reached[1].replace(/\.$/, '');
       dns.lookup(fqdn, { family: 4 }, (err, address) => {
         if (err || !/^\d+\.\d+\.\d+\.\d+$/.test(address || '')) return resolve(null);
-        resolve({ fqdn, address, port: Number(reached[2]) });
+        resolve({ fqdn, address, port: Number(reached[2]), givenName: givenNameFromTxt(output) });
       });
     };
 
@@ -67,12 +88,15 @@ function resolveInstance(instance, parts, spawnFn, children) {
     child.stdout.on('data', chunk => {
       if (settled) return;
       output += chunk;
-      if (/can be reached at /.test(output)) finish();
+      if (!/can be reached at /.test(output)) return;
+      if (givenNameFromTxt(output)) return finish();
+      if (!graceTimer) graceTimer = setTimeout(finish, TXT_GRACE_MS);
     });
     child.on('error', () => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      if (graceTimer) clearTimeout(graceTimer);
       resolve(null);
     });
   });
@@ -83,16 +107,22 @@ function resolveInstance(instance, parts, spawnFn, children) {
  * over node-dns-sd on darwin: dns-sd talks to mDNSResponder, which keeps
  * seeing phones when the Local Network permission blocks this process.
  * Browse and resolve children are all killed when the search ends.
+ *
+ * With ADB_QC_PREFER_TAILNET=1 in the environment, a phone whose given_name
+ * matches exactly one Tailscale peer of this machine is answered at the
+ * peer's tailnet address (the mDNS port is kept); otherwise the LAN address
+ * is used. Tailscale is consulted once per search, only when the flag is on.
  * @param {{name: string, wait?: number}} params - The service name and the listen time in seconds.
- * @param {{spawn?: Function}} [deps] - Overrides for the child_process seam, used by tests.
+ * @param {{spawn?: Function, execFile?: Function}} [deps] - Overrides for the child_process seams, used by tests.
  * @returns {Promise<Array<{fqdn: string, address: string, service: Object, packet: Object}>>}
  */
 async function discover(params, deps = {}) {
   const spawnDnsSd = deps.spawn || childProcess.spawn;
-  const trackedSpawn = (cmd, args) => {
-    const child = spawnDnsSd(cmd, args);
-    children.push(child);
-    return child;
+  const wantTailnet = process.env.ADB_QC_PREFER_TAILNET === '1';
+  let peersPromise = null;
+  const peersOf = () => {
+    if (!peersPromise) peersPromise = tailnetPeers(deps);
+    return peersPromise;
   };
   const parts = parseServiceName(params && params.name);
   const waitMs = (params && params.wait ? params.wait : 3) * 1000 + 250;
@@ -112,7 +142,8 @@ async function discover(params, deps = {}) {
     const seen = new Map();
     setTimeout(finish, waitMs);
 
-    const browse = trackedSpawn('dns-sd', ['-B', parts.service, parts.domain]);
+    const browse = spawnDnsSd('dns-sd', ['-B', parts.service, parts.domain]);
+    children.push(browse);
     let buffer = '';
     browse.stdout.on('data', chunk => {
       buffer += chunk;
@@ -124,11 +155,13 @@ async function discover(params, deps = {}) {
         const { instance, kind } = event;
         if (kind === 'rmv') { seen.delete(instance); continue; }
         resolveInstance(instance, parts, spawnDnsSd, children)
-          .then(resolved => {
+          .then(async resolved => {
             if (!resolved) { seen.delete(instance); return; }
+            const tailnetIp = wantTailnet ? peerIpFromPeers(await peersOf(), resolved.givenName) : null;
+            const address = tailnetIp || resolved.address;
             seen.set(instance, {
               fqdn: `${resolved.fqdn}.`,
-              address: resolved.address,
+              address,
               service: { name: instance, type: parts.service, domain: parts.domain, port: resolved.port },
               packet: {
                 answers: [
@@ -148,4 +181,4 @@ async function discover(params, deps = {}) {
   });
 }
 
-module.exports = { discover, parseServiceName, parseBrowseLine };
+module.exports = { discover, parseServiceName, parseBrowseLine, givenNameFromTxt };

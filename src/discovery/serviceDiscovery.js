@@ -1,7 +1,17 @@
 const mDnsSd = require('node-dns-sd');
+const dnsSdCli = require('../utils/dnsSdCli');
 const { getDevice } = require('../utils/deviceUtils');
 const { getAdbMdnsServices } = require('../utils/adbUtils');
 const { wait } = require('../utils/async');
+
+/**
+ * On darwin, own Multicast DNS goes through the system's `dns-sd` command
+ * (backed by mDNSResponder) instead of node-dns-sd: mDNSResponder keeps
+ * seeing phones when the Local Network permission blocks this process, which
+ * silently blocks raw multicast sockets before a pairing can be observed.
+ * @type {{ discover: (params: { name: string, wait?: number }) => Promise<Array<Object>> }}
+ */
+const mdnsQuery = process.platform === 'darwin' ? dnsSdCli : mDnsSd;
 
 /** mDNS service announced while a phone shows a pairing code or scans a QR code. */
 const PAIRING_SERVICE = '_adb-tls-pairing._tcp';
@@ -21,7 +31,7 @@ async function findServices(serviceType, isWanted, listenSeconds) {
 
   // Our own query always listens for the whole time while adb answers right away, so adb's
   // results are used as soon as they include the wanted device.
-  const mdnsSearch = mDnsSd.discover({ name: `${serviceType}.local`, wait: listenSeconds })
+  const mdnsSearch = mdnsQuery.discover({ name: `${serviceType}.local`, wait: listenSeconds })
     .then(list => list.map(service => getDevice(service, serviceType)))
     .catch(() => []);
   const adbServices = (await getAdbMdnsServices(serviceType)).filter(isUsable);

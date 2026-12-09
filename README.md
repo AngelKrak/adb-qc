@@ -157,6 +157,12 @@ The running adb server is an old version that doesn't support pairing (for examp
 -  Some networks (offices, schools or guest networks) block mDNS, which is used to find the devices.
 -  To pair with a code, keep the **Pair device with pairing code** window open on your phone while using adb-qc.
 
+### Pairing or connecting fails inside tmux or SSH on macOS
+
+macOS asks for the **Local Network** permission per app, but a terminal multiplexer or SSH session has no app identity, so the prompt never appears and its network traffic to the LAN is blocked. When that happens, adb-qc retries the pairing and the connection through a small relay on `127.0.0.1` (the system's `dns-sd` and `nc` tools keep their network access), and says so in the output.
+
+Known limitation: the relay accepts the first connection and stays up as long as adb keeps the device connected. If adb reconnects later (device sleep, `adb kill-server`), run `adb-qc --connect` again and a fresh relay starts.
+
 ### Pairing works but it doesn't connect
 
 Recent adb versions connect paired devices automatically. Check with `adb devices` whether it is already listed; if not, run `adb-qc --connect`.

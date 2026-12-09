@@ -14,6 +14,12 @@ function freshAdbUtils({ adbResults, bridgeOutcome }) {
   const realExecFile = cp.execFile;
   const realSpawn = cp.spawn;
   cp.execFile = (cmd, args, callback) => {
+    if (cmd === 'lsof') {
+      // The relay reads the socket table to know when nc listens.
+      const listening = bridgeOutcome === 'alive' ? '4242\n' : '';
+      setImmediate(() => callback(null, listening, ''));
+      return;
+    }
     calls.push({ cmd, args });
     const result = adbResults.shift();
     setImmediate(() => {
@@ -29,11 +35,8 @@ function freshAdbUtils({ adbResults, bridgeOutcome }) {
     const child = new EventEmitter();
     child.stdout = new EventEmitter();
     child.kill = () => { };
-    if (bridgeOutcome === 'exit-early') {
-      child.exitCode = 1;
-    } else {
-      setImmediate(() => { child.exitCode = null; });
-    }
+    // A real ChildProcess starts with exitCode null and gets a number when it exits.
+    child.exitCode = bridgeOutcome === 'exit-early' ? 1 : null;
     return child;
   };
 

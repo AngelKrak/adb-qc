@@ -1,9 +1,10 @@
-const { spawn } = require('child_process');
+const { spawn, execFile } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const BRIDGE_SETTLE_MS = 300;
+const LISTEN_TIMEOUT_MS = 3000;
+const LISTEN_POLL_MS = 50;
 
 const GATE_SIGNATURE =
   /No route to host|protocol fault \(couldn't read status message\)/;
@@ -27,6 +28,44 @@ function isLocalNetworkBlocked(output) {
 
 const settle = ms => new Promise(resolve => setTimeout(resolve, ms));
 
+/**
+ * Checks with lsof whether something listens on a loopback port. A test
+ * connection would use up the relay's single accept, so the socket table is
+ * read instead.
+ * @param {number} port - The loopback port.
+ * @returns {Promise<boolean>}
+ */
+function isListening(port) {
+  return new Promise(resolve => {
+    execFile('lsof', ['-nP', `-iTCP@127.0.0.1:${port}`, '-sTCP:LISTEN', '-t'], (error, stdout) => {
+      resolve(!error && stdout.trim() !== '');
+    });
+  });
+}
+
+/**
+ * Waits until the relay's `nc -l` listens, or its shell exits, or time runs out.
+ * @param {import('child_process').ChildProcess} child - The relay's shell.
+ * @param {number} port - The loopback port `nc -l` binds.
+ * @returns {Promise<boolean>} Whether the relay is ready for adb.
+ */
+async function waitForListener(child, port) {
+  const deadline = Date.now() + LISTEN_TIMEOUT_MS;
+  while (Date.now() < deadline && child.exitCode === null) {
+    if (await isListening(port)) return true;
+    await settle(LISTEN_POLL_MS);
+  }
+  return false;
+}
+
+/**
+ * Kills a relay's shell and both nc processes, which share its process group.
+ * @param {import('child_process').ChildProcess} child - The relay's shell.
+ */
+function killPipeline(child) {
+  try { process.kill(-child.pid); } catch (error) { /* already gone */ }
+}
+
 // Windows and Linux report "No route to host" for ordinary reasons (phone
 // off, wrong subnet), and only darwin can run the relay's /bin/sh + nc, so
 // the bridge refuses to stand up anywhere else. The callers also gate their
@@ -42,21 +81,25 @@ function spawnBridge(address, port) {
   const fifo = path.join(os.tmpdir(), `adb-qc-relay-${process.pid}-${localPort}`);
   try { fs.unlinkSync(fifo); } catch (error) { /* first run: nothing to unlink */ }
 
-  // One-shot listener: adb is the first and only client. Any readiness
-  // probe would consume that accept slot before adb arrives, so readiness
-  // is a settle delay plus a liveness check, never a socket connection.
+  // One-shot listener: adb is the first and only client, so readiness is
+  // read from the socket table (see isListening), never probed with a connection.
   const command =
     `mkfifo "${fifo}" 2>/dev/null; ` +
     `nc -l 127.0.0.1 ${localPort} < "${fifo}" | nc ${address} ${port} > "${fifo}"`;
   let child;
   try {
-    child = spawn('/bin/sh', ['-c', command], { stdio: 'ignore', detached: false });
+    // Its own process group, so the whole pipeline can be killed at once.
+    child = spawn('/bin/sh', ['-c', command], { stdio: 'ignore', detached: true });
   } catch (error) {
     return Promise.resolve(null);
   }
   child.on('error', () => bridges.delete(`${address}:${port}`));
-  return settle(BRIDGE_SETTLE_MS).then(() =>
-    child.exitCode === null ? { child, localPort, fifo } : null);
+  return waitForListener(child, localPort).then(ready => {
+    if (ready) return { child, localPort, fifo };
+    killPipeline(child);
+    try { fs.unlinkSync(fifo); } catch (error) { /* already gone */ }
+    return null;
+  });
 }
 
 /**
@@ -118,7 +161,7 @@ function activateOnce() {
 function stopBridges() {
   for (const [key, bridge] of bridges) {
     bridges.delete(key);
-    try { bridge.child.kill(); } catch (error) { /* already gone */ }
+    killPipeline(bridge.child);
     try { fs.unlinkSync(bridge.fifo); } catch (error) { /* already gone */ }
   }
 }

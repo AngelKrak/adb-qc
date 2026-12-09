@@ -49,22 +49,30 @@ test('bridgedTarget stands up a working relay to a loopback listener', { skip: p
   await new Promise(resolve => echo.listen(0, '127.0.0.1', resolve));
   const remotePort = echo.address().port;
 
-  const target = await bridgedTarget('127.0.0.1', remotePort);
-  assert.ok(target, 'the bridge must stand up');
-  assert.equal(target.address, '127.0.0.1');
-  assert.equal(Number.isInteger(target.port), true);
+  try {
+    const target = await bridgedTarget('127.0.0.1', remotePort);
+    assert.ok(target, 'the bridge must stand up');
+    assert.equal(target.address, '127.0.0.1');
+    assert.equal(Number.isInteger(target.port), true);
 
-  const payload = 'CNXN-roundtrip-check';
-  const answer = await new Promise((resolve, reject) => {
-    const socket = net.connect(target.port, '127.0.0.1', () => socket.write(payload));
-    socket.on('data', data => resolve(data.toString()));
-    socket.on('error', reject);
-    setTimeout(() => reject(new Error('no echo through relay')), 2000);
-  });
-  assert.equal(answer, payload, 'bytes survive the relay in both directions');
-  stopBridges();
-  for (const socket of sockets) socket.destroy();
-  echo.close();
+    const payload = 'CNXN-roundtrip-check';
+    const answer = await new Promise((resolve, reject) => {
+      const socket = net.connect(target.port, '127.0.0.1', () => socket.write(payload));
+      const timer = setTimeout(() => reject(new Error('no echo through relay')), 2000);
+      socket.on('data', data => {
+        clearTimeout(timer);
+        socket.destroy();
+        resolve(data.toString());
+      });
+      socket.on('error', reject);
+    });
+    assert.equal(answer, payload, 'bytes survive the relay in both directions');
+  } finally {
+    // Also on failure: a leftover nc or echo server keeps the test runner alive.
+    stopBridges();
+    for (const socket of sockets) socket.destroy();
+    echo.close();
+  }
 });
 
 test('bridgedTarget refuses to relay off darwin', async () => {

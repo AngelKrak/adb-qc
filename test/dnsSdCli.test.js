@@ -15,6 +15,10 @@ test('parseBrowseLine reads Add and Rmv but skips headers and other lines', () =
   assert.deepEqual(
     parseBrowseLine('16:03:15.451  Add        2  15 local.               _adb-tls-connect._tcp. adb-9ba13e32-dQqyGX', service),
     { instance: 'adb-9ba13e32-dQqyGX', kind: 'add' });
+  // dns-sd pads one-digit hours with a leading space (before 10:00); verbatim 08:03 output.
+  assert.deepEqual(
+    parseBrowseLine(' 8:03:02.954  Add        2  15 local.               _adb-tls-connect._tcp. adb-9ba13e32-dQqyGX', service),
+    { instance: 'adb-9ba13e32-dQqyGX', kind: 'add' });
   assert.deepEqual(
     parseBrowseLine('16:03:18.012  Rmv        0  15 local.               _adb-tls-connect._tcp. adb-9ba13e32-dQqyGX', service),
     { instance: 'adb-9ba13e32-dQqyGX', kind: 'rmv' });

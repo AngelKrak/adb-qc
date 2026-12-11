@@ -26,7 +26,9 @@ function parseServiceName(name) {
  * @returns {{instance: string, kind: string}|null}
  */
 function parseBrowseLine(line, service) {
-  const kind = /^\S+\s+Add/.test(line) ? 'add' : (/^\S+\s+Rmv/.test(line) ? 'rmv' : null);
+  // dns-sd space-pads timestamps before 10:00 (the hour is one digit wide),
+  // so the line can start with whitespace and never with the timestamp.
+  const kind = /^\s*\S+\s+Add/.test(line) ? 'add' : (/^\s*\S+\s+Rmv/.test(line) ? 'rmv' : null);
   if (!kind) return null;
   const at = line.indexOf(`${service}.`);
   if (at === -1) return null;

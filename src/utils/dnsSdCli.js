@@ -4,6 +4,7 @@ const { peerIpFromPeers, tailnetPeers } = require('./tailscale');
 
 const LOOKUP_TIMEOUT_MS = 5000;
 const TXT_GRACE_MS = 500;
+const REACHED_ADDRESS = /can be reached at (\S+?):(\d+) /;
 
 /**
  * Splits "<service>.local" into { service, domain }.
@@ -54,16 +55,15 @@ function givenNameFromTxt(output) {
 
 /**
  * Resolves one announced instance with `dns-sd -L` into address, port and
- * the phone's given_name. Waits briefly after the address line for the TXT
- * lines (some phones ship them in a separate packet), bounded by
- * LOOKUP_TIMEOUT_MS either way.
+ * the phone's given_name. Waits briefly for a separate TXT line when Tailscale matching needs it.
  * @param {string} instance - The mDNS instance name, e.g. 'adb-9ba13e32-dQqyGX'.
  * @param {{service: string, domain: string}} parts - From parseServiceName.
  * @param {Function} spawnFn - The spawn function to use for the lookup child.
  * @param {import('child_process').ChildProcess[]} children - Live children; the lookup is added so the caller can kill it.
+ * @param {boolean} wantTailnet - Whether the phone's given_name is needed.
  * @returns {Promise<{fqdn: string, address: string, port: number, givenName: string}|null>}
  */
-function resolveInstance(instance, parts, spawnFn, children) {
+function resolveInstance(instance, parts, spawnFn, children, wantTailnet) {
   return new Promise(resolve => {
     const child = spawnFn('dns-sd', ['-L', instance, parts.service, parts.domain]);
     children.push(child);
@@ -77,7 +77,7 @@ function resolveInstance(instance, parts, spawnFn, children) {
       clearTimeout(timer);
       if (graceTimer) clearTimeout(graceTimer);
       child.kill();
-      const reached = /can be reached at (\S+?):(\d+) /.exec(output);
+      const reached = REACHED_ADDRESS.exec(output);
       if (!reached) return resolve(null);
       const fqdn = reached[1].replace(/\.$/, '');
       dns.lookup(fqdn, { family: 4 }, (err, address) => {
@@ -90,8 +90,8 @@ function resolveInstance(instance, parts, spawnFn, children) {
     child.stdout.on('data', chunk => {
       if (settled) return;
       output += chunk;
-      if (!/can be reached at /.test(output)) return;
-      if (givenNameFromTxt(output)) return finish();
+      if (!REACHED_ADDRESS.test(output)) return;
+      if (!wantTailnet || givenNameFromTxt(output)) return finish();
       if (!graceTimer) graceTimer = setTimeout(finish, TXT_GRACE_MS);
     });
     child.on('error', () => {
@@ -156,7 +156,7 @@ async function discover(params, deps = {}) {
         if (!event) continue;
         const { instance, kind } = event;
         if (kind === 'rmv') { seen.delete(instance); continue; }
-        resolveInstance(instance, parts, spawnDnsSd, children)
+        resolveInstance(instance, parts, spawnDnsSd, children, wantTailnet)
           .then(async resolved => {
             if (!resolved) { seen.delete(instance); return; }
             const tailnetIp = wantTailnet ? peerIpFromPeers(await peersOf(), resolved.givenName) : null;

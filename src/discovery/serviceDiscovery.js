@@ -24,21 +24,32 @@ const CONNECT_SERVICE = '_adb-tls-connect._tcp';
  * @param {string} serviceType - {@link PAIRING_SERVICE} or {@link CONNECT_SERVICE}.
  * @param {function(import('../types').Device): boolean} isWanted - Filter for the wanted devices.
  * @param {number} listenSeconds - How long our own mDNS query listens for answers.
+ * @param {function(Array<import('../types').Device>): Promise<Array<import('../types').Device>>} [checkAvailability]
+ *   Verifies candidates from both sources as each source finishes.
  * @returns {Promise<Array<import('../types').Device>>} The wanted devices, without duplicates.
  */
-async function findServices(serviceType, isWanted, listenSeconds) {
+async function findServices(serviceType, isWanted, listenSeconds, checkAvailability) {
   const isUsable = device => Boolean(device.address && device.port) && isWanted(device);
 
-  // Our own query always listens for the whole time while adb answers right away, so adb's
-  // results are used as soon as they include the wanted device.
+  // adb can answer immediately. For the interactive list, prefer the independent mDNS results
+  // because they reflect the current search and can include the preferred Tailscale address.
   const mdnsSearch = mdnsQuery.discover({ name: `${serviceType}.local`, wait: listenSeconds })
-    .then(list => list.map(service => getDevice(service, serviceType)))
+    .then(list => list.map(service => getDevice(service, serviceType)).filter(isUsable))
     .catch(() => []);
-  const adbServices = (await getAdbMdnsServices(serviceType)).filter(isUsable);
-  const mdnsServices = adbServices.length > 0 ? [] : (await mdnsSearch).filter(isUsable);
+  const adbSearch = getAdbMdnsServices(serviceType).then(list => list.filter(isUsable));
+  let services;
+  if (checkAvailability) {
+    services = (await Promise.all([
+      mdnsSearch.then(checkAvailability),
+      adbSearch.then(checkAvailability)
+    ])).flat();
+  } else {
+    const adbServices = await adbSearch;
+    services = adbServices.length ? adbServices : await mdnsSearch;
+  }
 
   const devices = new Map();
-  [...adbServices, ...mdnsServices].forEach(device => {
+  services.forEach(device => {
     const key = `${device.address}:${device.port}`;
     if (!devices.has(key)) devices.set(key, device);
   });
@@ -53,14 +64,16 @@ async function findServices(serviceType, isWanted, listenSeconds) {
  * @param {number} [options.maxRetries] - Number of searches; each one takes up to listenSeconds.
  * @param {number} [options.listenSeconds] - How long each search listens for mDNS answers.
  * @param {number} [options.retryDelay] - Pause between searches in milliseconds.
+ * @param {function(Array<import('../types').Device>): Promise<Array<import('../types').Device>>} [options.checkAvailability]
+ *   Verifies candidates from both sources as each source finishes.
  * @param {AbortSignal} [options.signal] - Stops the search when aborted.
  * @returns {Promise<Array<import('../types').Device>>} The wanted devices, or an empty list.
  */
-async function waitForServices(serviceType, { isWanted = () => true, maxRetries = 5, listenSeconds = 3, retryDelay = 1000, signal } = {}) {
+async function waitForServices(serviceType, { isWanted = () => true, maxRetries = 5, listenSeconds = 3, retryDelay = 1000, checkAvailability, signal } = {}) {
   for (let retry = 0; retry < maxRetries && !signal?.aborted; retry++) {
     if (retry > 0) await wait(retryDelay);
 
-    const devices = await findServices(serviceType, isWanted, listenSeconds);
+    const devices = await findServices(serviceType, isWanted, listenSeconds, checkAvailability);
     if (devices.length > 0) return devices;
   }
   return [];

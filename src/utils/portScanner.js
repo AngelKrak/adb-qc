@@ -1,4 +1,5 @@
 const net = require('net');
+const { execFile } = require('child_process');
 
 const A_CNXN = 0x4e584e43;
 const A_STLS = 0x534c5453;
@@ -15,6 +16,7 @@ const DEFAULT_PORT_RANGE = { from: 32768, to: 60999 };
  * Errors caused by too many open sockets: the port must be tried again, it is not closed.
  */
 const RETRYABLE_ERRORS = new Set(['EMFILE', 'ENFILE', 'ENOBUFS', 'EADDRNOTAVAIL']);
+const LOCAL_NETWORK_ERRORS = new Set(['EHOSTUNREACH', 'EACCES', 'EPERM']);
 
 /**
  * Builds an adb CNXN packet, the first message an adb host sends to a device.
@@ -49,15 +51,15 @@ function isAdbResponse(data) {
  * @param {string} host - The IP address.
  * @param {number} port - The port.
  * @param {number} timeout - Timeout in milliseconds.
- * @returns {Promise<{socket: net.Socket|null, retry: boolean}>} The connected socket, or null
- *   and whether the port must be tried again (e.g. too many open files).
+ * @returns {Promise<{socket: net.Socket|null, retry: boolean, code?: string}>} The connected socket,
+ *   or the error code and whether the port must be tried again (e.g. too many open files).
  */
 function openSocket(host, port, timeout) {
   return new Promise(resolve => {
     const socket = net.connect({ host, port });
     const fail = error => {
       socket.destroy();
-      resolve({ socket: null, retry: RETRYABLE_ERRORS.has(error?.code) });
+      resolve({ socket: null, retry: RETRYABLE_ERRORS.has(error?.code), code: error?.code });
     };
     socket.setTimeout(timeout, () => fail());
     socket.once('error', fail);
@@ -66,6 +68,18 @@ function openSocket(host, port, timeout) {
       socket.removeListener('error', fail);
       resolve({ socket, retry: false });
     });
+  });
+}
+
+/**
+ * Uses macOS's system nc when Node lacks Local Network access, like the connection relay does.
+ */
+function probeWithNetcat(host, port, timeout) {
+  return new Promise(resolve => {
+    const child = execFile('/usr/bin/nc', [host, String(port)], { encoding: 'buffer', timeout },
+      (error, stdout) => resolve(isAdbResponse(stdout)));
+    child.stdin.on('error', () => {});
+    child.stdin.end(buildConnectPacket());
   });
 }
 
@@ -107,8 +121,15 @@ async function scanOpenPorts(host, { from = DEFAULT_PORT_RANGE.from, to = DEFAUL
  * @returns {Promise<boolean>}
  */
 async function isAdbPort(host, port, timeout = 1500) {
-  const { socket } = await openSocket(host, port, timeout);
-  if (!socket) return false;
+  if (typeof host !== 'string' || !host || !Number.isInteger(port) || port < 1 || port > 65535) return false;
+
+  const { socket, code } = await openSocket(host, port, timeout);
+  if (!socket) {
+    if (process.platform === 'darwin' && LOCAL_NETWORK_ERRORS.has(code) && net.isIP(host)) {
+      return probeWithNetcat(host, port, timeout);
+    }
+    return false;
+  }
 
   return new Promise(resolve => {
     const done = result => {
@@ -116,31 +137,14 @@ async function isAdbPort(host, port, timeout = 1500) {
       resolve(result);
     };
     socket.setTimeout(timeout, () => done(false));
-    socket.once('data', data => done(isAdbResponse(data)));
+    let reply = Buffer.alloc(0);
+    socket.on('data', data => {
+      reply = Buffer.concat([reply, data.subarray(0, 4 - reply.length)]);
+      if (reply.length === 4) done(isAdbResponse(reply));
+    });
     socket.once('error', () => done(false));
     socket.once('close', () => done(false));
     socket.write(buildConnectPacket());
-  });
-}
-
-/**
- * Checks if a host is on the network. A refused connection also counts, since only a live
- * host answers with a reset; a host that is gone lets the connection time out.
- * @param {string} host - The IP address.
- * @param {number} port - Any port of the host.
- * @param {number} timeout - Timeout in milliseconds.
- * @returns {Promise<boolean>}
- */
-function isHostOnline(host, port, timeout = 1500) {
-  return new Promise(resolve => {
-    const socket = net.connect({ host, port });
-    const done = online => {
-      socket.destroy();
-      resolve(online);
-    };
-    socket.setTimeout(timeout, () => done(false));
-    socket.once('connect', () => done(true));
-    socket.once('error', error => done(error.code === 'ECONNREFUSED'));
   });
 }
 
@@ -165,4 +169,4 @@ async function findAdbPort(host, { preferredPort, signal } = {}) {
   return index === -1 ? null : openPorts[index];
 }
 
-module.exports = { buildConnectPacket, isAdbResponse, scanOpenPorts, isAdbPort, isHostOnline, findAdbPort };
+module.exports = { buildConnectPacket, isAdbResponse, scanOpenPorts, isAdbPort, findAdbPort };

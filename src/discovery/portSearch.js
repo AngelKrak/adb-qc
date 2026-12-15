@@ -1,4 +1,4 @@
-const { findAdbPort, isAdbPort, isHostOnline } = require('../utils/portScanner');
+const { findAdbPort, isAdbPort } = require('../utils/portScanner');
 const { getSavedDevices } = require('../utils/configStore');
 
 /**
@@ -18,23 +18,18 @@ async function findDeviceByPorts(address, signal) {
 }
 
 /**
- * Port probed when no port was saved: any port works, a live host refuses it right away.
+ * Checks that each candidate currently answers the ADB handshake on its connect port.
+ * @param {import('../types').Device[]} devices - Discovered or saved devices.
+ * @param {Map<string, Promise<boolean>>} [probes] - Shared probes for this search only.
+ * @returns {Promise<import('../types').Device[]>}
  */
-const FALLBACK_PROBE_PORT = 5555;
-
-/**
- * Checks a phone connected before: whether adbd still answers on its saved port, or at least
- * the phone is still on the network (its port changed), or it is gone.
- * @param {{address: string, port: number|null}} device - The saved phone.
- * @returns {Promise<'adb'|'online'|'offline'>}
- */
-async function probeSavedDevice({ address, port }) {
-  const [adb, online] = await Promise.all([
-    port ? isAdbPort(address, port) : false,
-    isHostOnline(address, port || FALLBACK_PROBE_PORT)
-  ]);
-  if (adb) return 'adb';
-  return online ? 'online' : 'offline';
+async function filterAvailableDevices(devices, probes = new Map()) {
+  const available = await Promise.all(devices.map(({ address, port }) => {
+    const key = `${address}:${port}`;
+    if (!probes.has(key)) probes.set(key, isAdbPort(address, port));
+    return probes.get(key);
+  }));
+  return devices.filter((device, index) => available[index]);
 }
 
-module.exports = { findDeviceByPorts, probeSavedDevice };
+module.exports = { findDeviceByPorts, filterAvailableDevices };

@@ -101,7 +101,7 @@ Run `adb-qc --pair` to pair a device with a pairing code.
 
 3.  **Connect to a device**:
 
-Run `adb-qc --connect` to connect to a device available on the network. It shows a list with the devices found on the network and the ones you connected before (with their model, e.g. `OPD2415`), plus an option to enter the IP address manually.
+Run `adb-qc --connect` to connect to a device available on the network. The menu lists discovered and previously connected devices whose ports currently answer ADB, with their model when known. You can also enter the IP address manually.
 
 ![Connect to a device](https://vhs.charm.sh/vhs-27uAI0Gg2wpaaP2TyI46y8.gif)
 
@@ -171,7 +171,7 @@ If your phone is a peer in your tailnet and you want the connection to survive n
 
 Recent adb versions connect paired devices automatically. Check with `adb devices` whether it is already listed; if not, run `adb-qc --connect`.
 
-Some phones (for example the **OnePlus 13**) don't announce their connection port on the network after pairing, so it can't be found automatically. In that case adb-qc finds the port by checking the ports of the phone's IP address (a few seconds), and remembers it so the next `adb-qc --connect` is instant. If it still can't find it, it asks for the **IP address & Port** shown on the phone's Wireless debugging screen.
+Some phones (for example the **OnePlus 13**) don't announce their connection port on the network after pairing. Enter the IP address manually to have adb-qc look for the port, or enter the **IP address & Port** shown on the phone's Wireless debugging screen. The device appears in the menu on later runs while its saved port still answers ADB.
 
 ## Development
 

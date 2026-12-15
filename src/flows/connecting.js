@@ -1,5 +1,5 @@
 const { CONNECT_SERVICE, waitForServices } = require('../discovery/serviceDiscovery');
-const { findDeviceByPorts, probeSavedDevice } = require('../discovery/portSearch');
+const { findDeviceByPorts, filterAvailableDevices } = require('../discovery/portSearch');
 const { buildConnectChoices } = require('../discovery/connectChoices');
 const { connectAndRemember } = require('../connection/connect');
 const { chooseConnectOption, askAddress } = require('../cli/prompts');
@@ -30,16 +30,16 @@ async function askForDevice(initial) {
 }
 
 /**
- * Shows the phones announced on the network, the ones connected before and a manual entry.
+ * Shows announced and saved devices that currently answer ADB, plus a manual entry.
  * @returns {Promise<import('../types').Device|null>} The chosen phone, or `null` if not found.
  */
 async function chooseFromList() {
   const lastAddress = getLastDevice()?.address || null;
+  const probes = new Map();
+  const checkAvailability = devices => filterAvailableDevices(devices, probes);
   const [discovered, saved] = await Promise.all([
-    // One short search is enough here: phones answer mDNS within a few hundred milliseconds, and
-    // the saved phones are listed anyway.
-    waitForServices(CONNECT_SERVICE, { maxRetries: 1, listenSeconds: 2 }),
-    Promise.all(getSavedDevices().map(async device => ({ ...device, status: await probeSavedDevice(device) })))
+    waitForServices(CONNECT_SERVICE, { maxRetries: 1, listenSeconds: 1, checkAvailability }),
+    checkAvailability(getSavedDevices())
   ]);
 
   const choices = buildConnectChoices({
@@ -47,7 +47,7 @@ async function chooseFromList() {
     saved,
     lastAddress,
     known: getKnownDevices(),
-    labels: { lastUsed: t('lastUsed'), findPort: t('findPort'), manualEntry: t('manualEntry') }
+    labels: { lastUsed: t('lastUsed'), manualEntry: t('manualEntry') }
   });
 
   const nothingFound = choices.length === 1;
@@ -58,7 +58,6 @@ async function chooseFromList() {
 
   const choice = await chooseConnectOption(choices);
   if (choice.kind === 'manual') return askForDevice(lastAddress);
-  if (choice.kind === 'scan') return searchPorts(choice.device.address);
   return choice.device;
 }
 

@@ -101,7 +101,7 @@ Ejecuta el comando `adb-qc --pair` para emparejar un dispositivo utilizando un c
 
 3.  **Conectar a un Dispositivo**:
 
-Ejecuta el comando `adb-qc --connect` para conectar a un dispositivo disponible en la red. Muestra una lista con los dispositivos encontrados en la red y los que ya conectaste antes (con su modelo, por ejemplo `OPD2415`), además de una opción para escribir la IP a mano.
+Ejecuta `adb-qc --connect` para conectar a un dispositivo disponible en la red. El menú muestra los dispositivos detectados y guardados cuyo puerto responde a ADB, con su modelo cuando se conoce. También puedes escribir la IP a mano.
 
 ![Conectar a un Dispositivo](https://vhs.charm.sh/vhs-27uAI0Gg2wpaaP2TyI46y8.gif)
 
@@ -161,7 +161,7 @@ El servidor de adb que está corriendo es una versión antigua que no soporta em
 
 Las versiones recientes de adb conectan automáticamente los dispositivos emparejados. Revisa con `adb devices` si ya aparece; si no, ejecuta `adb-qc --connect`.
 
-Algunos teléfonos (por ejemplo el **OnePlus 13**) no anuncian su puerto de conexión en la red después de emparejar, así que no se pueden encontrar automáticamente. En ese caso adb-qc encuentra el puerto revisando los puertos de la IP del teléfono (unos segundos) y lo recuerda, para que el siguiente `adb-qc --connect` sea instantáneo. Si aun así no lo encuentra, te pide la **Dirección IP y puerto** que aparece en la pantalla de Depuración inalámbrica del teléfono.
+Algunos teléfonos (por ejemplo el **OnePlus 13**) no anuncian su puerto de conexión en la red después de emparejar. Escribe la IP a mano para que adb-qc busque el puerto o escribe la **Dirección IP y puerto** que aparece en la pantalla de Depuración inalámbrica del teléfono. El dispositivo seguirá apareciendo en el menú mientras su puerto guardado responda a ADB.
 
 ## Desarrollo
 

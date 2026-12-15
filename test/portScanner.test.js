@@ -1,7 +1,8 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const net = require('net');
-const { buildConnectPacket, isAdbResponse, scanOpenPorts, isAdbPort, isHostOnline, findAdbPort } = require('../src/utils/portScanner');
+const { buildConnectPacket, isAdbResponse, scanOpenPorts, isAdbPort, findAdbPort } = require('../src/utils/portScanner');
+const { filterAvailableDevices } = require('../src/discovery/portSearch');
 
 const A_STLS = 0x534c5453;
 
@@ -83,12 +84,23 @@ test('findAdbPort returns the preferred port without scanning when adbd answers 
   }
 });
 
-test('isHostOnline counts a refused connection as online', async () => {
-  const net = require('net');
-  const server = net.createServer();
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  const { port } = server.address();
-  assert.equal(await isHostOnline('127.0.0.1', port), true);
-  await new Promise(resolve => server.close(resolve));
-  assert.equal(await isHostOnline('127.0.0.1', port), true);
+test('availability keeps the current ADB endpoint and rejects stale ports and other services on the same host', async () => {
+  const adb = await startServer(socket => socket.once('data', () => socket.end('STLS')));
+  const other = await startServer(socket => socket.once('data', () => socket.end('HTTP/1.1 400')));
+  const stale = await startServer(socket => socket.destroy());
+  await new Promise(resolve => stale.server.close(resolve));
+
+  const address = '127.0.0.1';
+  const current = { address, port: adb.port, deviceName: 'adb-current' };
+  try {
+    assert.deepEqual(await filterAvailableDevices([
+      { ...current, port: stale.port },
+      { address, port: other.port },
+      { address, port: null },
+      current
+    ]), [current]);
+  } finally {
+    adb.server.close();
+    other.server.close();
+  }
 });

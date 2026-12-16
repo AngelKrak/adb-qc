@@ -29,6 +29,8 @@ jobs:
           - os: macos-latest
             node-version: 18
           - os: macos-latest
+            node-version: 20
+          - os: macos-latest
             node-version: 24
     steps:
       - uses: actions/checkout@v4

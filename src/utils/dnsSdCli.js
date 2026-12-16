@@ -137,7 +137,10 @@ async function discover(params, deps = {}) {
         try { child.kill(); } catch (error) { /* already gone */ }
       }
     };
+    // The CLI may exit as soon as a live selection connects.
+    process.once('exit', killAll);
     const finish = () => {
+      process.off('exit', killAll);
       killAll();
       resolve([...seen.values()].filter(Boolean));
     };
@@ -177,6 +180,7 @@ async function discover(params, deps = {}) {
       }
     });
     browse.on('error', () => {
+      process.off('exit', killAll);
       killAll();
       resolve([]);
     });

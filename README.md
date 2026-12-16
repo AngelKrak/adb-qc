@@ -101,7 +101,7 @@ Run `adb-qc --pair` to pair a device with a pairing code.
 
 3.  **Connect to a device**:
 
-Run `adb-qc --connect` to connect to a device available on the network. The menu lists discovered and previously connected devices whose ports currently answer ADB, with their model when known. You can also enter the IP address manually.
+Run `adb-qc --connect` to connect to a device available on the network. The menu lists discovered and previously connected devices whose ports currently answer ADB, with their model when known. You can also enter the IP address manually. The menu updates for up to 60 seconds. Use ↑ and ↓ to select a device and press Enter as soon as it appears.
 
 ![Connect to a device](https://vhs.charm.sh/vhs-27uAI0Gg2wpaaP2TyI46y8.gif)
 

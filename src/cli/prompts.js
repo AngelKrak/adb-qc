@@ -45,13 +45,52 @@ async function choosePairingDevice(devices) {
   })));
 }
 
-/**
- * Asks which phone to connect to.
- * @param {ReturnType<typeof import('../discovery/connectChoices').buildConnectChoices>} choices
- * @returns {Promise<(typeof choices)[number]>} The chosen option.
- */
-function chooseConnectOption(choices) {
-  return select(t('selectConnect'), choices.map(choice => ({ label: choice.label, hint: choice.hint, value: choice })));
+// Keep the selected endpoint focused as new results arrive.
+async function chooseConnectOption(initial, search) {
+  const controller = new AbortController();
+  const rows = options => options.map(({ label, hint }) => ({ name: label, hint }));
+  let choices = initial;
+  let searching = true;
+  const prompt = new Select({
+    name: 'choice',
+    message: () => searching && !prompt.state.submitted ? t('searchingLive') : t('selectConnect'),
+    choices: rows(initial)
+  });
+  const stopped = () => controller.signal.aborted || prompt.state.submitted || prompt.state.cancelled;
+  let pending = Promise.resolve();
+  const refresh = next => {
+    pending = pending.then(async () => {
+      if (stopped()) return;
+      if (next.length === choices.length && next.every(({ label, hint }, index) =>
+        label === choices[index].label && hint === choices[index].hint)) {
+        choices = next;
+        return;
+      }
+      const items = await prompt.toChoices(rows(next));
+      if (stopped()) return;
+      const focused = choices.length > 1 && prompt.focused?.name;
+      prompt.choices = items;
+      prompt.index = Math.max(0, items.findIndex(item => item.name === focused));
+      choices = next;
+      await prompt.render();
+    });
+    return pending;
+  };
+
+  prompt.once('run', () => {
+    search(refresh, controller.signal).then(async () => {
+      if (stopped()) return;
+      searching = false;
+      if (choices.length === 1) await prompt.submit();
+      else await prompt.render();
+    }).catch(error => prompt.cancel(error));
+  });
+  try {
+    const label = await prompt.run();
+    return choices.find(choice => choice.label === label);
+  } finally {
+    controller.abort();
+  }
 }
 
 /**

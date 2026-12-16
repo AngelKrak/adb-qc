@@ -4,7 +4,7 @@ const { buildConnectChoices } = require('../discovery/connectChoices');
 const { connectAndRemember } = require('../connection/connect');
 const { chooseConnectOption, askAddress } = require('../cli/prompts');
 const { getLastDevice, getSavedDevices, getKnownDevices } = require('../utils/configStore');
-const { firstFound } = require('../utils/async');
+const { firstFound, wait } = require('../utils/async');
 const { t } = require('../i18n');
 
 /**
@@ -29,34 +29,62 @@ async function askForDevice(initial) {
   return target.port ? target : searchPorts(target.address);
 }
 
-/**
- * Shows announced and saved devices that currently answer ADB, plus a manual entry.
- * @returns {Promise<import('../types').Device|null>} The chosen phone, or `null` if not found.
- */
+// Share pending and successful handshakes, but let later rounds retry failures.
+async function collectDevices(seconds, update, signal) {
+  const probes = new Map();
+  let announced = new Map();
+  const candidates = getSavedDevices().filter(device => device.port);
+  const available = new Set();
+  const deadline = Date.now() + seconds * 1000;
+
+  const refresh = () => update([...announced.values()], candidates.filter(item => available.has(item)));
+  const checkAvailability = async (devices, saved = false) => {
+    const results = await Promise.all(devices.map(async device => {
+      if (signal.aborted) return null;
+      const key = `${device.address}:${device.port}`;
+      const [verified] = await filterAvailableDevices([device], probes);
+      if (!verified) {
+        probes.delete(key);
+        return null;
+      }
+      if (signal.aborted) return null;
+      if (saved) available.add(device);
+      else announced.set(key, device);
+      await refresh();
+      return device;
+    }));
+    return results.filter(Boolean);
+  };
+
+  while (!signal.aborted && Date.now() < deadline) {
+    const start = Date.now();
+    const [devices] = await Promise.all([
+      waitForServices(CONNECT_SERVICE, { maxRetries: 1, listenSeconds: 2, checkAvailability }),
+      checkAvailability(candidates, true)
+    ]);
+    if (signal.aborted) return;
+    // Prefer independent mDNS over the adb cache when both report the same phone.
+    const current = new Map(devices.map(device => [`${device.address}:${device.port}`, device]));
+    for (const [key, device] of announced) {
+      if (!current.has(key)) current.set(key, device);
+    }
+    announced = current;
+    await refresh();
+    const pause = Math.min(start + 2000, deadline) - Date.now();
+    if (pause > 0 && !signal.aborted) await wait(pause);
+  }
+}
+
 async function chooseFromList() {
   const lastAddress = getLastDevice()?.address || null;
-  const probes = new Map();
-  const checkAvailability = devices => filterAvailableDevices(devices, probes);
-  const [discovered, saved] = await Promise.all([
-    waitForServices(CONNECT_SERVICE, { maxRetries: 1, listenSeconds: 1, checkAvailability }),
-    checkAvailability(getSavedDevices())
-  ]);
-
-  const choices = buildConnectChoices({
-    discovered,
-    saved,
-    lastAddress,
-    known: getKnownDevices(),
+  const known = getKnownDevices();
+  const seconds = 60;
+  const choices = (discovered = [], saved = []) => buildConnectChoices({
+    discovered, saved, lastAddress, known,
     labels: { lastUsed: t('lastUsed'), manualEntry: t('manualEntry') }
   });
-
-  const nothingFound = choices.length === 1;
-  if (nothingFound) {
-    console.log(t('connectNotFoundAskAddress'));
-    return askForDevice(null);
-  }
-
-  const choice = await chooseConnectOption(choices);
+  const choice = await chooseConnectOption(choices(), (refresh, signal) =>
+    collectDevices(seconds, (devices, saved) => refresh(choices(devices, saved)), signal));
   if (choice.kind === 'manual') return askForDevice(lastAddress);
   return choice.device;
 }
@@ -86,7 +114,7 @@ async function findAutomatically() {
  * @returns {Promise<void>}
  */
 async function connectDevice() {
-  console.log(t('searching'));
+  if (!process.stdin.isTTY) console.log(t('searching'));
   const device = process.stdin.isTTY ? await chooseFromList() : await findAutomatically();
   if (device) await connectAndRemember(device);
 }

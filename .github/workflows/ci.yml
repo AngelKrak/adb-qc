@@ -24,6 +24,14 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
         node-version: [18, 20, 22, 24]
+        # macOS runners are scarce and queue for long periods; Ubuntu and Windows already cover every Node version.
+        exclude:
+          - os: macos-latest
+            node-version: 18
+          - os: macos-latest
+            node-version: 20
+          - os: macos-latest
+            node-version: 24
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

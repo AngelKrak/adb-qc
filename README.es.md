@@ -101,7 +101,7 @@ Ejecuta el comando `adb-qc --pair` para emparejar un dispositivo utilizando un c
 
 3.  **Conectar a un Dispositivo**:
 
-Ejecuta `adb-qc --connect` para conectar a un dispositivo disponible en la red. El menú muestra los dispositivos detectados y guardados cuyo puerto responde a ADB, con su modelo cuando se conoce. También puedes escribir la IP a mano.
+Ejecuta `adb-qc --connect` para conectar a un dispositivo disponible en la red. El menú muestra los dispositivos detectados y guardados cuyo puerto responde a ADB, con su modelo cuando se conoce. También puedes escribir la IP a mano. El menú se actualiza durante unos 60 segundos. Usa ↑ y ↓ para elegir un dispositivo y pulsa Enter en cuanto aparezca.
 
 ![Conectar a un Dispositivo](https://vhs.charm.sh/vhs-27uAI0Gg2wpaaP2TyI46y8.gif)
 

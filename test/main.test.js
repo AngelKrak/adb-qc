@@ -11,6 +11,8 @@ test('parseAction maps short and long flags to actions', () => {
   assert.equal(parseAction(['-c']), 'connect');
   assert.equal(parseAction(['-t']), 'fixed_port');
   assert.equal(parseAction(['--tcpip']), 'fixed_port');
+  assert.equal(parseAction(['-d']), 'devices');
+  assert.equal(parseAction(['--devices']), 'devices');
   assert.equal(parseAction(['-v']), 'version');
   assert.equal(parseAction(['--help']), 'help');
 });

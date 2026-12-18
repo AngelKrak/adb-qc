@@ -11,10 +11,10 @@ const {
   disconnectDevice
 } = require('../utils/adbUtils');
 const { parseHostPort } = require('../utils/deviceUtils');
+const { TCPIP_PORT: FIXED_PORT, CONNECTION_TYPES, connectionTypeOf } = require('../discovery/deviceKinds');
 const { wait } = require('../utils/async');
 const { t } = require('../i18n');
 
-const FIXED_PORT = 5555;
 
 // adbd restarts when it changes mode, and the phone needs a moment before it listens again.
 const RESTART_WAIT_MS = 2000;
@@ -71,15 +71,6 @@ async function connectToFixedPort(address) {
 }
 
 /**
- * Tells whether an adb serial is a network connection (`IP:PORT` or an mDNS name) rather than USB.
- * @param {string} serial
- * @returns {boolean}
- */
-function isNetworkSerial(serial) {
-  return Boolean(parseHostPort(serial)) || serial.includes('._adb-tls-connect');
-}
-
-/**
  * Closes the phone's other network connections once it answers on port 5555.
  *
  * Wireless debugging stays on after `adb tcpip`, on a new random port, and adb may reconnect to it
@@ -92,7 +83,7 @@ async function dropDuplicateConnections(address) {
   const target = `${address}:${FIXED_PORT}`;
   const targetHardware = await getHardwareSerial(target);
   const others = (await getTransports())
-    .filter(({ serial }) => serial !== target && isNetworkSerial(serial));
+    .filter(({ serial }) => serial !== target && connectionTypeOf(serial) !== CONNECTION_TYPES.usb);
 
   await Promise.all(others.map(async ({ serial, state }) => {
     const samePhone = state === 'device'
@@ -110,15 +101,15 @@ function printFixedPortSummary(target) {
 }
 
 /**
- * `--tcpip`: switches a connected phone to adb's classic TCP mode on port 5555.
+ * Switches one connected phone to adb's classic TCP mode on port 5555 and connects to it.
  *
  * Unlike Wireless debugging, whose port changes whenever the phone loses Wi-Fi, this port stays
  * the same until the phone restarts, so adb reconnects by itself after a network change.
+ * @param {string} serial - The adb serial of the phone, over USB or the network.
  * @returns {Promise<void>}
- * @throws {Error} When no phone is connected, it has no Wi-Fi address or it does not answer on port 5555.
+ * @throws {Error} When the phone has no Wi-Fi address or does not answer on port 5555.
  */
-async function switchToFixedPort() {
-  const serial = await chooseSerial(await findConnectedSerials());
+async function switchSerialToTcpip(serial) {
   const current = parseHostPort(serial);
   if (current?.port === FIXED_PORT) {
     // Saving it makes `adb-qc -c` offer port 5555 instead of an old Wireless debugging one.
@@ -139,4 +130,13 @@ async function switchToFixedPort() {
   printFixedPortSummary(`${address}:${FIXED_PORT}`);
 }
 
-module.exports = { switchToFixedPort };
+/**
+ * `--tcpip`: switches a connected phone to TCP/IP mode, asking which one when there are several.
+ * @returns {Promise<void>}
+ * @throws {Error} When no phone is connected, it has no Wi-Fi address or it does not answer on port 5555.
+ */
+async function switchToFixedPort() {
+  await switchSerialToTcpip(await chooseSerial(await findConnectedSerials()));
+}
+
+module.exports = { switchToFixedPort, switchSerialToTcpip };

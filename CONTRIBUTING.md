@@ -18,7 +18,7 @@ Each folder has one responsibility, and dependencies only point down the list:
 ```
 src/
   main.js         Reads the command line flags and runs the matching flow.
-  flows/          What each action does: pairing.js (QR / pairing code) and connecting.js.
+  flows/          What each action does: pairing.js (QR / pairing code), connecting.js, fixedPort.js and devices.js.
   cli/            Terminal I/O only: prompts.js (questions) and output.js (banner, help, version).
   connection/     Connecting to a phone without duplicates and remembering it.
   discovery/      Finding phones: mDNS services, port search and the connect list (pure logic).

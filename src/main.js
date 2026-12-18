@@ -2,6 +2,7 @@ const { checkAdb } = require('./utils/adbUtils');
 const { pairWithQr, pairWithCode } = require('./flows/pairing');
 const { connectDevice } = require('./flows/connecting');
 const { switchToFixedPort } = require('./flows/fixedPort');
+const { manageDevices } = require('./flows/devices');
 const { chooseAction } = require('./cli/prompts');
 const { printBanner, printVersion, printHelp, printUpdateNotice } = require('./cli/output');
 const { findNewerVersion } = require('./update/updateCheck');
@@ -21,6 +22,7 @@ const ACTION_FLAGS = {
   pair_connect: ['--pair_connect', '-pc'],
   connect: ['--connect', '-c'],
   fixed_port: ['--tcpip', '-t'],
+  devices: ['--devices', '-d'],
   version: ['--version', '-v'],
   help: ['--help', '-h'],
 };
@@ -36,6 +38,7 @@ const ACTIONS = {
   pair_connect: () => pairWithCode({ connect: true }),
   connect: connectDevice,
   fixed_port: switchToFixedPort,
+  devices: manageDevices,
 };
 
 /**

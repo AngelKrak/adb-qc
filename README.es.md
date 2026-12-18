@@ -71,6 +71,8 @@ Una vez instalado globalmente, puedes ejecutar la herramienta desde la línea de
 
 -  `--connect` o `-c`: Conecta a un dispositivo disponible en la red.
 
+-  `--devices` o `-d`: Muestra los dispositivos conectados a adb con su tipo de conexión (modo TCP/IP, Depuración inalámbrica o USB). Desde la lista puedes desconectar un dispositivo, cambiarlo a modo TCP/IP o devolverlo a Depuración inalámbrica.
+
 -  `--version` o `-v`: Muestra la versión de adb-qc, Node.js y adb.
 
 -  `--help` o `-h`: Muestra la ayuda con todas las opciones.
@@ -111,7 +113,11 @@ Ejecuta `adb-qc --connect` para conectar a un dispositivo disponible en la red. 
 
 Con el teléfono conectado, ejecuta `adb-qc --tcpip`. El teléfono queda escuchando en el puerto `5555` y `adb-qc --connect` lo vuelve a encontrar después.
 
-5.  **Si no se proporcionan parámetros**, se te pedirá que selecciones una acción a través de un menú interactivo.
+5.  **Administrar los dispositivos conectados**:
+
+Ejecuta `adb-qc --devices` para listar todos los dispositivos que adb conoce, por ejemplo `192.168.1.19:5555` (modo TCP/IP) o `adb-1ef6d377-UtpUVU._adb-tls-connect._tcp` (Depuración inalámbrica). Selecciona uno para desconectarlo, cambiarlo a modo TCP/IP o, si está en modo TCP/IP, devolverlo a Depuración inalámbrica. La Depuración inalámbrica sigue activada en el teléfono, pero usa un puerto nuevo, que adb-qc guarda para el siguiente `--connect`.
+
+6.  **Si no se proporcionan parámetros**, se te pedirá que selecciones una acción a través de un menú interactivo.
 
 ![Menú Interactivo](https://vhs.charm.sh/vhs-5DpJ6W8kiegOobcDi2li3B.gif)
 

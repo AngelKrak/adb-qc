@@ -71,6 +71,8 @@ Once installed globally, you can run the tool from the command line with differe
 
 -  `--connect` or `-c`: Connects to a device available on the network.
 
+-  `--devices` or `-d`: Lists the devices connected to adb with their connection type (TCP/IP mode, Wireless debugging or USB). From the list you can disconnect a device, switch it to TCP/IP mode or return it to Wireless debugging.
+
 -  `--version` or `-v`: Shows the adb-qc, Node.js and adb versions.
 
 -  `--help` or `-h`: Shows the help with all the options.
@@ -111,7 +113,11 @@ Run `adb-qc --connect` to connect to a device available on the network. The menu
 
 With the phone connected, run `adb-qc --tcpip`. The phone keeps listening on port `5555` and `adb-qc --connect` finds it again later.
 
-5.  **If no options are given**, an interactive menu lets you choose an action.
+5.  **Manage connected devices**:
+
+Run `adb-qc --devices` to list every device adb knows about, for example `192.168.1.19:5555` (TCP/IP mode) or `adb-1ef6d377-UtpUVU._adb-tls-connect._tcp` (Wireless debugging). Select one to disconnect it, switch it to TCP/IP mode or, if it is in TCP/IP mode, return it to Wireless debugging. Wireless debugging stays enabled on the phone, but it uses a new port, which adb-qc saves for the next `--connect`.
+
+6.  **If no options are given**, an interactive menu lets you choose an action.
 
 ![Interactive menu](https://vhs.charm.sh/vhs-5DpJ6W8kiegOobcDi2li3B.gif)
 

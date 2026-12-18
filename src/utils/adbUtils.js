@@ -308,6 +308,16 @@ async function enableTcpip(serial, port) {
 }
 
 /**
+ * Takes adbd out of TCP/IP mode (`adb usb`), which restarts it. The connection to that serial is lost.
+ * @param {string} serial - The adb serial of the device.
+ * @returns {Promise<void>}
+ * @throws {Error} With adb's output when the phone refuses.
+ */
+async function disableTcpip(serial) {
+  await runAdb(['-s', serial, 'usb']);
+}
+
+/**
  * Disconnects a network device from adb; errors are ignored because it may already be gone.
  * @param {string} serial - The adb serial of the device.
  * @returns {Promise<void>}
@@ -324,6 +334,7 @@ module.exports = {
   parseWifiAddress,
   getWifiAddress,
   enableTcpip,
+  disableTcpip,
   disconnectDevice,
   runAdb,
   checkAdb,

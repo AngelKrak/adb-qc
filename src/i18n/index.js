@@ -59,6 +59,21 @@ const messages = {
     fixedPortReconnect: '   The port does not change if the Wi-Fi connection drops (for example, when switching routers), so adb reconnects automatically. Otherwise, run: adb-qc -c (or adb connect {device})',
     fixedPortReboot: '   TCP/IP mode is disabled when the phone restarts. To enable it again, turn on Wireless debugging and run: adb-qc -t',
     fixedPortSecurity: '   While it is enabled, any device on your network can attempt to connect; the phone only accepts computers you have already authorized.',
+    menuDevices: '📋 Show connected devices',
+    devicesNone: 'No devices are connected to adb. Connect a phone first with: adb-qc --connect',
+    devicesSelect: 'Connected devices (select one to manage it):',
+    devicesExit: 'Exit',
+    typeTcpip: 'TCP/IP mode',
+    typeWireless: 'Wireless debugging',
+    typeUsb: 'USB',
+    deviceActionsTitle: 'Select an action for {device}:',
+    actionDisconnect: 'Disconnect',
+    actionReturnWireless: 'Return to Wireless debugging',
+    actionSwitchTcpip: 'Switch to TCP/IP mode (port 5555)',
+    actionBack: 'Back',
+    deviceDisconnected: '✅ Disconnected: {device}',
+    wirelessReturning: 'Taking {device} out of TCP/IP mode...',
+    wirelessNotFound: 'Could not find the phone through Wireless debugging. Make sure Wireless debugging is enabled on the phone and run: adb-qc --connect',
     cancelled: 'Cancelled.',
     updateAvailable: '⬆️  A new version of adb-qc is available: {current} → {latest}',
     updateCommand: '   Update with: npm install -g adb-qc',
@@ -72,6 +87,7 @@ Options:
   -pc, --pair_connect   Pair and connect a device with a pairing code
   -t,  --tcpip          Enable TCP/IP mode on port 5555 (stable over Wi-Fi changes)
   -c,  --connect        Connect to a paired device
+  -d,  --devices        Show connected devices: disconnect them or change their mode
   -v,  --version        Show version info
   -h,  --help           Show this help
 
@@ -140,6 +156,21 @@ Set ADB_QC_NO_UPDATE_CHECK=1 to stop checking npm for new versions.
     fixedPortReconnect: '   El puerto no cambia si se interrumpe la conexión Wi-Fi (por ejemplo, al cambiar de módem), por lo que adb se reconecta automáticamente. En caso contrario, ejecuta: adb-qc -c (o adb connect {device})',
     fixedPortReboot: '   El modo TCP/IP se desactiva al reiniciar el teléfono. Para volver a activarlo, enciende la Depuración inalámbrica y ejecuta: adb-qc -t',
     fixedPortSecurity: '   Mientras esté activo, cualquier equipo de tu red puede intentar conectarse; el teléfono solo acepta computadoras que ya hayas autorizado.',
+    menuDevices: '📋 Ver dispositivos conectados',
+    devicesNone: 'No hay dispositivos conectados a adb. Conecta un teléfono primero con: adb-qc --connect',
+    devicesSelect: 'Dispositivos conectados (selecciona uno para administrarlo):',
+    devicesExit: 'Salir',
+    typeTcpip: 'Modo TCP/IP',
+    typeWireless: 'Depuración inalámbrica',
+    typeUsb: 'USB',
+    deviceActionsTitle: 'Selecciona una acción para {device}:',
+    actionDisconnect: 'Desconectar',
+    actionReturnWireless: 'Volver a Depuración inalámbrica',
+    actionSwitchTcpip: 'Cambiar a modo TCP/IP (puerto 5555)',
+    actionBack: 'Volver',
+    deviceDisconnected: '✅ Desconectado: {device}',
+    wirelessReturning: 'Sacando {device} del modo TCP/IP...',
+    wirelessNotFound: 'No se encontró el teléfono mediante Depuración inalámbrica. Verifica que la Depuración inalámbrica esté activada en el teléfono y ejecuta: adb-qc --connect',
     cancelled: 'Cancelado.',
     updateAvailable: '⬆️  Hay una nueva versión de adb-qc disponible: {current} → {latest}',
     updateCommand: '   Actualiza con: npm install -g adb-qc',
@@ -153,6 +184,7 @@ Opciones:
   -pc, --pair_connect   Emparejar y conectar un dispositivo con código de vinculación
   -t,  --tcpip          Activar el modo TCP/IP en el puerto 5555 (estable ante cambios de Wi-Fi)
   -c,  --connect        Conectar a un dispositivo emparejado
+  -d,  --devices        Ver los dispositivos conectados: desconectarlos o cambiar su modo
   -v,  --version        Mostrar información de la versión
   -h,  --help           Mostrar esta ayuda
 

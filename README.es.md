@@ -7,7 +7,7 @@
 [![CI](https://github.com/AngelKrak/adb-qc/actions/workflows/ci.yml/badge.svg)](https://github.com/AngelKrak/adb-qc/actions/workflows/ci.yml)
 [![License](https://img.shields.io/npm/l/adb-qc.svg)](https://www.npmjs.com/package/adb-qc)
 
-![Portada](https://raw.githubusercontent.com/AngelKrak/adb-qc/main/screens/screen.jpg)
+![Portada](https://raw.githubusercontent.com/AngelKrak/adb-qc/main/screens/cover.png)
 
 **ADB Quick Connect (adb-qc)** es una herramienta que simplifica la conexión y emparejamiento de dispositivos Android con ADB (Android Debug Bridge) a través de Wi-Fi. Permite realizar emparejamientos utilizando códigos QR o códigos de emparejamiento, y también conectar a dispositivos disponibles en la red.
 
@@ -95,31 +95,35 @@ Una vez al día, adb-qc pregunta al registro de npm cuál es la última versión
 
 Ejecuta el comando `adb-qc --qr` para mostrar un código QR.
 
-![Código QR para Emparejamiento](https://vhs.charm.sh/vhs-4iiq5ybKctFNXgxDnXDeqd.gif)
+![Código QR para Emparejamiento](https://raw.githubusercontent.com/AngelKrak/adb-qc/main/screens/qr.gif)
 
 2.  **Emparejar Dispositivo con Código de Emparejamiento**:
 
 Ejecuta el comando `adb-qc --pair` para emparejar un dispositivo utilizando un código de emparejamiento.
 
-![Emparejamiento con Código](https://vhs.charm.sh/vhs-6FRxCcsYVjveqvYjEoWXdj.gif)
+![Emparejamiento con Código](https://raw.githubusercontent.com/AngelKrak/adb-qc/main/screens/pair.gif)
 
 3.  **Conectar a un Dispositivo**:
 
 Ejecuta `adb-qc --connect` para conectar a un dispositivo disponible en la red. El menú muestra los dispositivos detectados y guardados cuyo puerto responde a ADB, con su modelo cuando se conoce. También puedes escribir la IP a mano. El menú se actualiza durante unos 60 segundos. Usa ↑ y ↓ para elegir un dispositivo y pulsa Enter en cuanto aparezca.
 
-![Conectar a un Dispositivo](https://vhs.charm.sh/vhs-27uAI0Gg2wpaaP2TyI46y8.gif)
+![Conectar a un Dispositivo](https://raw.githubusercontent.com/AngelKrak/adb-qc/main/screens/connect.gif)
 
 4.  **Mantener la conexión cuando cambia el Wi-Fi**:
 
 Con el teléfono conectado, ejecuta `adb-qc --tcpip`. El teléfono queda escuchando en el puerto `5555` y `adb-qc --connect` lo vuelve a encontrar después.
 
+![Modo TCP/IP](https://raw.githubusercontent.com/AngelKrak/adb-qc/main/screens/tcpip.gif)
+
 5.  **Administrar los dispositivos conectados**:
 
 Ejecuta `adb-qc --devices` para listar todos los dispositivos que adb conoce, por ejemplo `192.168.1.19:5555` (modo TCP/IP) o `adb-1ef6d377-UtpUVU._adb-tls-connect._tcp` (Depuración inalámbrica). Selecciona uno para desconectarlo, cambiarlo a modo TCP/IP o, si está en modo TCP/IP, devolverlo a Depuración inalámbrica. La Depuración inalámbrica sigue activada en el teléfono, pero usa un puerto nuevo, que adb-qc guarda para el siguiente `--connect`.
 
+![Dispositivos conectados](https://raw.githubusercontent.com/AngelKrak/adb-qc/main/screens/devices.gif)
+
 6.  **Si no se proporcionan parámetros**, se te pedirá que selecciones una acción a través de un menú interactivo.
 
-![Menú Interactivo](https://vhs.charm.sh/vhs-5DpJ6W8kiegOobcDi2li3B.gif)
+![Menú Interactivo](https://raw.githubusercontent.com/AngelKrak/adb-qc/main/screens/menu.gif)
 
 ## Cómo Habilitar la Depuración Inalámbrica
 

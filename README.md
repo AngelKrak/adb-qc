@@ -67,6 +67,8 @@ Once installed globally, you can run the tool from the command line with differe
 
 -  `--pair_connect` or `-pc`: Pairs a device with a pairing code and connects to it automatically, without needing `--connect` afterwards.
 
+-  `--tcpip` or `-t`: Switches a connected phone to TCP/IP mode on port `5555`, so the connection remains available when the Wi-Fi connection changes (see [The connection drops when moving between rooms or routers](#the-connection-drops-when-moving-between-rooms-or-routers)).
+
 -  `--connect` or `-c`: Connects to a device available on the network.
 
 -  `--version` or `-v`: Shows the adb-qc, Node.js and adb versions.
@@ -105,7 +107,11 @@ Run `adb-qc --connect` to connect to a device available on the network. The menu
 
 ![Connect to a device](https://vhs.charm.sh/vhs-27uAI0Gg2wpaaP2TyI46y8.gif)
 
-4.  **If no options are given**, an interactive menu lets you choose an action.
+4.  **Keep the connection when the Wi-Fi changes**:
+
+With the phone connected, run `adb-qc --tcpip`. The phone keeps listening on port `5555` and `adb-qc --connect` finds it again later.
+
+5.  **If no options are given**, an interactive menu lets you choose an action.
 
 ![Interactive menu](https://vhs.charm.sh/vhs-5DpJ6W8kiegOobcDi2li3B.gif)
 
@@ -166,6 +172,18 @@ Known limitation: the relay accepts the first connection and stays up as long as
 ### Connecting to a phone over Tailscale (optional)
 
 If your phone is a peer in your tailnet and you want the connection to survive network changes, run with `ADB_QC_PREFER_TAILNET=1` on macOS: adb-qc matches the phone's name against your Tailscale peers (once per search) and prefers the peer's tailnet IPv4, keeping the wireless debugging port. If nothing matches, or more than one peer could be the phone, the LAN address is used. macOS only: the preference lives in the `dns-sd` discovery path. Off by default: without the flag, Tailscale is never run and addresses are exactly as before. Connecting over the tailnet itself works everywhere: `adb connect` to a 100.x address succeeds on Windows and Linux too, so pairing once with the phone's tailnet IP on any platform is remembered and connects like any other address.
+
+### The connection drops when moving between rooms or routers
+
+Wireless debugging (Android 11 and later) uses a random port, and the phone may turn it off or change the port when it briefly loses Wi-Fi, for example when it switches between two routers or access points with the same network name. When this happens, `adb devices` no longer lists the phone.
+
+adb's classic TCP/IP mode (`adb tcpip 5555`) avoids this: the phone always listens on port `5555`, and the port only changes when the phone restarts.
+
+Run `adb-qc --tcpip` (or `-t`) while the phone is connected. The command enables TCP/IP mode on port `5555`, connects to it and saves the device. As a result:
+
+-  If the Wi-Fi connection drops, adb reconnects automatically. Otherwise, run `adb-qc -c` or `adb connect 192.168.1.19:5555` (use your phone's IP).
+-  TCP/IP mode is disabled when the phone restarts. To enable it again, turn on Wireless debugging and run `adb-qc -t`.
+-  While it is enabled, any device on your network can attempt to connect to that port. The phone only accepts computers you have already authorized.
 
 ### Pairing works but it doesn't connect
 

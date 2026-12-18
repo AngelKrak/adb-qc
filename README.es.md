@@ -67,6 +67,8 @@ Una vez instalado globalmente, puedes ejecutar la herramienta desde la línea de
 
 -  `--pair_connect` o `-pc`: Empareja un dispositivo utilizando un código de emparejamiento y se conecta automáticamente al dispositivo sin necesidad de usar posteriormente --connect.
 
+-  `--tcpip` o `-t`: Cambia un teléfono conectado a modo TCP/IP en el puerto `5555`, para que la conexión se mantenga disponible cuando cambia la conexión Wi-Fi (ver [La conexión se interrumpe al cambiar de habitación o de módem](#la-conexión-se-interrumpe-al-cambiar-de-habitación-o-de-módem)).
+
 -  `--connect` o `-c`: Conecta a un dispositivo disponible en la red.
 
 -  `--version` o `-v`: Muestra la versión de adb-qc, Node.js y adb.
@@ -105,7 +107,11 @@ Ejecuta `adb-qc --connect` para conectar a un dispositivo disponible en la red. 
 
 ![Conectar a un Dispositivo](https://vhs.charm.sh/vhs-27uAI0Gg2wpaaP2TyI46y8.gif)
 
-4.  **Si no se proporcionan parámetros**, se te pedirá que selecciones una acción a través de un menú interactivo.
+4.  **Mantener la conexión cuando cambia el Wi-Fi**:
+
+Con el teléfono conectado, ejecuta `adb-qc --tcpip`. El teléfono queda escuchando en el puerto `5555` y `adb-qc --connect` lo vuelve a encontrar después.
+
+5.  **Si no se proporcionan parámetros**, se te pedirá que selecciones una acción a través de un menú interactivo.
 
 ![Menú Interactivo](https://vhs.charm.sh/vhs-5DpJ6W8kiegOobcDi2li3B.gif)
 
@@ -156,6 +162,18 @@ El servidor de adb que está corriendo es una versión antigua que no soporta em
 -  Verifica que la computadora y el dispositivo estén en la misma red Wi-Fi.
 -  Algunas redes (de oficinas, escuelas o redes de invitados) bloquean mDNS, que se usa para encontrar los dispositivos.
 -  Para emparejar con código, deja abierta en el teléfono la ventana **Vincular dispositivo con código de vinculación** mientras usas adb-qc.
+
+### La conexión se interrumpe al cambiar de habitación o de módem
+
+La Depuración inalámbrica (Android 11 o posterior) usa un puerto aleatorio, y el teléfono puede desactivarla o cambiar el puerto cuando pierde la conexión Wi-Fi unos segundos, por ejemplo al cambiar entre dos módems o puntos de acceso con el mismo nombre de red. Cuando esto ocurre, `adb devices` deja de mostrar el teléfono.
+
+El modo TCP/IP clásico de adb (`adb tcpip 5555`) evita este problema: el teléfono escucha siempre en el puerto `5555`, y el puerto solo cambia cuando el teléfono se reinicia.
+
+Ejecuta `adb-qc --tcpip` (o `-t`) con el teléfono conectado. El comando activa el modo TCP/IP en el puerto `5555`, se conecta a él y guarda el dispositivo. Como resultado:
+
+-  Si se interrumpe la conexión Wi-Fi, adb se reconecta automáticamente. En caso contrario, ejecuta `adb-qc -c` o `adb connect 192.168.1.19:5555` (usa la IP de tu teléfono).
+-  El modo TCP/IP se desactiva al reiniciar el teléfono. Para volver a activarlo, enciende la Depuración inalámbrica y ejecuta `adb-qc -t`.
+-  Mientras esté activo, cualquier equipo de tu red puede intentar conectarse a ese puerto. El teléfono solo acepta computadoras que ya hayas autorizado.
 
 ### El emparejamiento funciona pero no conecta
 

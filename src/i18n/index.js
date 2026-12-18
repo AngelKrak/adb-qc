@@ -48,6 +48,17 @@ const messages = {
     menuPair: '🔑 Pair device with pairing code',
     menuPairConnect: '🔑 Pair and connect device with pairing code',
     menuConnect: '🔌 Connect to a device',
+    menuFixedPort: '📌 Enable TCP/IP mode (port 5555)',
+    selectFixedPort: 'Select the device to switch to TCP/IP mode:',
+    fixedPortNoDevice: 'No connected device found. Connect your phone first with: adb-qc --connect',
+    fixedPortNoWifi: 'The phone has no Wi-Fi address. Connect it to your Wi-Fi network and try again.',
+    fixedPortSwitching: 'Switching {device} to TCP/IP mode on port {port}...',
+    fixedPortFailed: 'Could not connect to {address}:{port} after switching. Check that the phone and this computer are on the same network, then run: adb-qc --connect',
+    fixedPortAlready: '✅ {device} is already in TCP/IP mode.',
+    fixedPortDone: '✅ TCP/IP mode enabled: {device}',
+    fixedPortReconnect: '   The port does not change if the Wi-Fi connection drops (for example, when switching routers), so adb reconnects automatically. Otherwise, run: adb-qc -c (or adb connect {device})',
+    fixedPortReboot: '   TCP/IP mode is disabled when the phone restarts. To enable it again, turn on Wireless debugging and run: adb-qc -t',
+    fixedPortSecurity: '   While it is enabled, any device on your network can attempt to connect; the phone only accepts computers you have already authorized.',
     cancelled: 'Cancelled.',
     updateAvailable: '⬆️  A new version of adb-qc is available: {current} → {latest}',
     updateCommand: '   Update with: npm install -g adb-qc',
@@ -59,6 +70,7 @@ Options:
   -qc, --qr_connect     Pair and connect a device with a QR code
   -p,  --pair           Pair a device with a pairing code
   -pc, --pair_connect   Pair and connect a device with a pairing code
+  -t,  --tcpip          Enable TCP/IP mode on port 5555 (stable over Wi-Fi changes)
   -c,  --connect        Connect to a paired device
   -v,  --version        Show version info
   -h,  --help           Show this help
@@ -117,6 +129,17 @@ Set ADB_QC_NO_UPDATE_CHECK=1 to stop checking npm for new versions.
     menuPair: '🔑 Emparejar dispositivo con código de vinculación',
     menuPairConnect: '🔑 Emparejar y conectar dispositivo con código de vinculación',
     menuConnect: '🔌 Conectar a un dispositivo',
+    menuFixedPort: '📌 Activar modo TCP/IP (puerto 5555)',
+    selectFixedPort: 'Selecciona el dispositivo que cambiará a modo TCP/IP:',
+    fixedPortNoDevice: 'No hay ningún dispositivo conectado. Conecta tu teléfono primero con: adb-qc --connect',
+    fixedPortNoWifi: 'El teléfono no tiene dirección de Wi-Fi. Conéctalo a tu red Wi-Fi e inténtalo de nuevo.',
+    fixedPortSwitching: 'Cambiando {device} a modo TCP/IP en el puerto {port}...',
+    fixedPortFailed: 'No se pudo conectar a {address}:{port} después del cambio. Revisa que el teléfono y esta computadora estén en la misma red y ejecuta: adb-qc --connect',
+    fixedPortAlready: '✅ {device} ya está en modo TCP/IP.',
+    fixedPortDone: '✅ Modo TCP/IP activado: {device}',
+    fixedPortReconnect: '   El puerto no cambia si se interrumpe la conexión Wi-Fi (por ejemplo, al cambiar de módem), por lo que adb se reconecta automáticamente. En caso contrario, ejecuta: adb-qc -c (o adb connect {device})',
+    fixedPortReboot: '   El modo TCP/IP se desactiva al reiniciar el teléfono. Para volver a activarlo, enciende la Depuración inalámbrica y ejecuta: adb-qc -t',
+    fixedPortSecurity: '   Mientras esté activo, cualquier equipo de tu red puede intentar conectarse; el teléfono solo acepta computadoras que ya hayas autorizado.',
     cancelled: 'Cancelado.',
     updateAvailable: '⬆️  Hay una nueva versión de adb-qc disponible: {current} → {latest}',
     updateCommand: '   Actualiza con: npm install -g adb-qc',
@@ -128,6 +151,7 @@ Opciones:
   -qc, --qr_connect     Emparejar y conectar un dispositivo con código QR
   -p,  --pair           Emparejar un dispositivo con código de vinculación
   -pc, --pair_connect   Emparejar y conectar un dispositivo con código de vinculación
+  -t,  --tcpip          Activar el modo TCP/IP en el puerto 5555 (estable ante cambios de Wi-Fi)
   -c,  --connect        Conectar a un dispositivo emparejado
   -v,  --version        Mostrar información de la versión
   -h,  --help           Mostrar esta ayuda

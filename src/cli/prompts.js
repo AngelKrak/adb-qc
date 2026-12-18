@@ -26,8 +26,22 @@ function chooseAction() {
     { label: t('menuQrConnect'), value: 'qr_connect' },
     { label: t('menuPair'), value: 'pair' },
     { label: t('menuPairConnect'), value: 'pair_connect' },
+    { label: t('menuFixedPort'), value: 'fixed_port' },
     { label: t('menuConnect'), value: 'connect' }
   ]);
+}
+
+/**
+ * Asks which connected phone to switch to TCP/IP mode.
+ * @param {Array<{serial: string, model: string|null}>} devices - Phones connected to adb.
+ * @returns {Promise<string>} The adb serial of the chosen phone.
+ */
+function chooseFixedPortDevice(devices) {
+  return select(t('selectFixedPort'), devices.map(({ serial, model }) => ({
+    label: serial,
+    hint: model || '',
+    value: serial
+  })));
 }
 
 /**
@@ -137,6 +151,7 @@ async function askPort(address) {
 
 module.exports = {
   chooseAction,
+  chooseFixedPortDevice,
   choosePairingDevice,
   chooseConnectOption,
   askPairingCode,

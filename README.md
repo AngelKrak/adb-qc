@@ -7,7 +7,7 @@
 [![CI](https://github.com/AngelKrak/adb-qc/actions/workflows/ci.yml/badge.svg)](https://github.com/AngelKrak/adb-qc/actions/workflows/ci.yml)
 [![License](https://img.shields.io/npm/l/adb-qc.svg)](https://www.npmjs.com/package/adb-qc)
 
-![Cover](https://raw.githubusercontent.com/AngelKrak/adb-qc/main/screens/screen.jpg)
+![Cover](https://raw.githubusercontent.com/AngelKrak/adb-qc/main/screens/cover.png)
 
 **ADB Quick Connect (adb-qc)** is a tool that makes it easy to pair and connect Android devices with ADB (Android Debug Bridge) over Wi-Fi. It can pair devices with a QR code or a pairing code, and connect to devices available on the network.
 
@@ -95,31 +95,35 @@ Once a day, adb-qc asks the npm registry for the latest version. If there is a n
 
 Run `adb-qc --qr` to show a QR code.
 
-![QR code pairing](https://vhs.charm.sh/vhs-4iiq5ybKctFNXgxDnXDeqd.gif)
+![QR code pairing](https://raw.githubusercontent.com/AngelKrak/adb-qc/main/screens/qr.gif)
 
 2.  **Pair a device with a pairing code**:
 
 Run `adb-qc --pair` to pair a device with a pairing code.
 
-![Pairing code](https://vhs.charm.sh/vhs-6FRxCcsYVjveqvYjEoWXdj.gif)
+![Pairing code](https://raw.githubusercontent.com/AngelKrak/adb-qc/main/screens/pair.gif)
 
 3.  **Connect to a device**:
 
 Run `adb-qc --connect` to connect to a device available on the network. The menu lists discovered and previously connected devices whose ports currently answer ADB, with their model when known. You can also enter the IP address manually. The menu updates for up to 60 seconds. Use ↑ and ↓ to select a device and press Enter as soon as it appears.
 
-![Connect to a device](https://vhs.charm.sh/vhs-27uAI0Gg2wpaaP2TyI46y8.gif)
+![Connect to a device](https://raw.githubusercontent.com/AngelKrak/adb-qc/main/screens/connect.gif)
 
 4.  **Keep the connection when the Wi-Fi changes**:
 
 With the phone connected, run `adb-qc --tcpip`. The phone keeps listening on port `5555` and `adb-qc --connect` finds it again later.
 
+![TCP/IP mode](https://raw.githubusercontent.com/AngelKrak/adb-qc/main/screens/tcpip.gif)
+
 5.  **Manage connected devices**:
 
 Run `adb-qc --devices` to list every device adb knows about, for example `192.168.1.19:5555` (TCP/IP mode) or `adb-1ef6d377-UtpUVU._adb-tls-connect._tcp` (Wireless debugging). Select one to disconnect it, switch it to TCP/IP mode or, if it is in TCP/IP mode, return it to Wireless debugging. Wireless debugging stays enabled on the phone, but it uses a new port, which adb-qc saves for the next `--connect`.
 
+![Connected devices](https://raw.githubusercontent.com/AngelKrak/adb-qc/main/screens/devices.gif)
+
 6.  **If no options are given**, an interactive menu lets you choose an action.
 
-![Interactive menu](https://vhs.charm.sh/vhs-5DpJ6W8kiegOobcDi2li3B.gif)
+![Interactive menu](https://raw.githubusercontent.com/AngelKrak/adb-qc/main/screens/menu.gif)
 
 ## How to Enable Wireless Debugging
 

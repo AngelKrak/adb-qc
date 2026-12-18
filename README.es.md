@@ -59,6 +59,8 @@ Una vez instalado globalmente, puedes ejecutar la herramienta desde la línea de
 
 ### Opciones de Línea de Comandos
 
+-  `--devices` o `-d`: Muestra los dispositivos conectados a adb con su tipo de conexión (modo TCP/IP, Depuración inalámbrica o USB). Desde la lista puedes desconectar un dispositivo, cambiarlo a modo TCP/IP o devolverlo a Depuración inalámbrica.
+
 -  `--qr` o `-q`: Muestra un código QR para el emparejamiento.
 
 -  `--qr_connect` o `-qc`: Muestra un código QR para el emparejamiento y se conecta automáticamente al dispositivo sin necesidad de usar posteriormente --connect.
@@ -70,8 +72,6 @@ Una vez instalado globalmente, puedes ejecutar la herramienta desde la línea de
 -  `--tcpip` o `-t`: Cambia un teléfono conectado a modo TCP/IP en el puerto `5555`, para que la conexión se mantenga disponible cuando cambia la conexión Wi-Fi (ver [La conexión se interrumpe al cambiar de habitación o de módem](#la-conexión-se-interrumpe-al-cambiar-de-habitación-o-de-módem)).
 
 -  `--connect` o `-c`: Conecta a un dispositivo disponible en la red.
-
--  `--devices` o `-d`: Muestra los dispositivos conectados a adb con su tipo de conexión (modo TCP/IP, Depuración inalámbrica o USB). Desde la lista puedes desconectar un dispositivo, cambiarlo a modo TCP/IP o devolverlo a Depuración inalámbrica.
 
 -  `--version` o `-v`: Muestra la versión de adb-qc, Node.js y adb.
 

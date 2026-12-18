@@ -81,13 +81,13 @@ const messages = {
 Usage: adb-qc [option]
 
 Options:
+  -d,  --devices        Show connected devices: disconnect them or change their mode
   -q,  --qr             Pair a device with a QR code
   -qc, --qr_connect     Pair and connect a device with a QR code
   -p,  --pair           Pair a device with a pairing code
   -pc, --pair_connect   Pair and connect a device with a pairing code
   -t,  --tcpip          Enable TCP/IP mode on port 5555 (stable over Wi-Fi changes)
   -c,  --connect        Connect to a paired device
-  -d,  --devices        Show connected devices: disconnect them or change their mode
   -v,  --version        Show version info
   -h,  --help           Show this help
 
@@ -178,13 +178,13 @@ Set ADB_QC_NO_UPDATE_CHECK=1 to stop checking npm for new versions.
 Uso: adb-qc [opción]
 
 Opciones:
+  -d,  --devices        Ver los dispositivos conectados: desconectarlos o cambiar su modo
   -q,  --qr             Emparejar un dispositivo con código QR
   -qc, --qr_connect     Emparejar y conectar un dispositivo con código QR
   -p,  --pair           Emparejar un dispositivo con código de vinculación
   -pc, --pair_connect   Emparejar y conectar un dispositivo con código de vinculación
   -t,  --tcpip          Activar el modo TCP/IP en el puerto 5555 (estable ante cambios de Wi-Fi)
   -c,  --connect        Conectar a un dispositivo emparejado
-  -d,  --devices        Ver los dispositivos conectados: desconectarlos o cambiar su modo
   -v,  --version        Mostrar información de la versión
   -h,  --help           Mostrar esta ayuda
 

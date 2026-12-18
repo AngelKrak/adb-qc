@@ -22,13 +22,13 @@ async function select(message, options) {
  */
 function chooseAction() {
   return select(t('menuTitle'), [
+    { label: t('menuDevices'), value: 'devices' },
     { label: t('menuQr'), value: 'qr' },
     { label: t('menuQrConnect'), value: 'qr_connect' },
     { label: t('menuPair'), value: 'pair' },
     { label: t('menuPairConnect'), value: 'pair_connect' },
     { label: t('menuFixedPort'), value: 'fixed_port' },
-    { label: t('menuConnect'), value: 'connect' },
-    { label: t('menuDevices'), value: 'devices' }
+    { label: t('menuConnect'), value: 'connect' }
   ]);
 }
 

@@ -59,6 +59,8 @@ Once installed globally, you can run the tool from the command line with differe
 
 ### Command Line Options
 
+-  `--devices` or `-d`: Lists the devices connected to adb with their connection type (TCP/IP mode, Wireless debugging or USB). From the list you can disconnect a device, switch it to TCP/IP mode or return it to Wireless debugging.
+
 -  `--qr` or `-q`: Shows a QR code for pairing.
 
 -  `--qr_connect` or `-qc`: Shows a QR code for pairing and connects to the device automatically, without needing `--connect` afterwards.
@@ -70,8 +72,6 @@ Once installed globally, you can run the tool from the command line with differe
 -  `--tcpip` or `-t`: Switches a connected phone to TCP/IP mode on port `5555`, so the connection remains available when the Wi-Fi connection changes (see [The connection drops when moving between rooms or routers](#the-connection-drops-when-moving-between-rooms-or-routers)).
 
 -  `--connect` or `-c`: Connects to a device available on the network.
-
--  `--devices` or `-d`: Lists the devices connected to adb with their connection type (TCP/IP mode, Wireless debugging or USB). From the list you can disconnect a device, switch it to TCP/IP mode or return it to Wireless debugging.
 
 -  `--version` or `-v`: Shows the adb-qc, Node.js and adb versions.
 

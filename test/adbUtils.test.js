@@ -4,7 +4,9 @@ const {
   parseAdbVersion,
   isOutdatedServerError,
   parseMdnsServices,
-  parseConnectedSerials
+  parseConnectedSerials,
+  parseWifiAddress,
+  parseTransports
 } = require('../src/utils/adbUtils');
 
 test('parseAdbVersion reads the major version', () => {
@@ -50,5 +52,51 @@ test('parseConnectedSerials returns only online devices', () => {
   assert.deepEqual(parseConnectedSerials(output), [
     '127.0.0.1:6555',
     'adb-2ca9d6b1-eW36ry._adb-tls-connect._tcp'
+  ]);
+});
+
+test('parseConnectedSerials keeps IP, mDNS and USB serials and drops offline ones', () => {
+  const output = [
+    'List of devices attached',
+    '192.168.1.11:5555\tdevice',
+    'adb-1ef6d377-UtpUVU._adb-tls-connect._tcp\tdevice',
+    '1ef6d377\tdevice',
+    '192.168.1.12:5555\toffline',
+    ''
+  ].join('\n');
+  assert.deepEqual(parseConnectedSerials(output), [
+    '192.168.1.11:5555',
+    'adb-1ef6d377-UtpUVU._adb-tls-connect._tcp',
+    '1ef6d377'
+  ]);
+});
+
+test('parseWifiAddress reads the IPv4 address of wlan0', () => {
+  const output = [
+    '38: wlan0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc mq state UP group default qlen 3000',
+    '    inet 192.168.1.19/24 brd 192.168.1.255 scope global wlan0',
+    '       valid_lft forever preferred_lft forever',
+    ''
+  ].join('\n');
+  assert.equal(parseWifiAddress(output), '192.168.1.19');
+  assert.equal(parseWifiAddress('Device "wlan0" does not exist.'), null);
+  assert.equal(parseWifiAddress(''), null);
+});
+
+test('parseTransports keeps offline and unauthorized devices with their state', () => {
+  const output = [
+    'List of devices attached',
+    '192.168.1.19:5555\tdevice',
+    '192.168.1.19:37321\toffline',
+    'adb-1ef6d377-UtpUVU._adb-tls-connect._tcp\tdevice',
+    'R58N12345\tunauthorized',
+    ''
+  ].join('\n');
+
+  assert.deepEqual(parseTransports(output), [
+    { serial: '192.168.1.19:5555', state: 'device' },
+    { serial: '192.168.1.19:37321', state: 'offline' },
+    { serial: 'adb-1ef6d377-UtpUVU._adb-tls-connect._tcp', state: 'device' },
+    { serial: 'R58N12345', state: 'unauthorized' }
   ]);
 });

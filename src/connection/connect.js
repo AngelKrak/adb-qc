@@ -10,13 +10,24 @@ const { wait } = require('../utils/async');
 const { t } = require('../i18n');
 
 /**
+ * Tells whether an announced service is the port being connected to. Matching the address alone is
+ * not enough: in TCP/IP mode the phone listens on 5555 and also announces its Wireless debugging port.
+ * @param {import('../types').Device} service - A connect service announced over mDNS.
+ * @param {import('../types').Device} device - The phone and port being connected to.
+ * @returns {boolean}
+ */
+function isSameEndpoint(service, device) {
+  return service.address === device.address && service.port === device.port;
+}
+
+/**
  * Finds the adb serial of a connected phone, either `IP:PORT` or its mDNS name.
  * @param {import('../types').Device} device - The phone.
  * @param {Array<import('../types').Device>} services - Connect services announced on the network.
  * @returns {Promise<string|null>} The serial, or `null` if adb is not connected to it.
  */
 async function findConnectedSerial(device, services) {
-  const names = services.filter(service => service.address === device.address).map(service => service.deviceName);
+  const names = services.filter(service => isSameEndpoint(service, device)).map(service => service.deviceName);
   if (device.deviceName) names.push(device.deviceName);
 
   const serials = await getConnectedSerials();
@@ -36,7 +47,7 @@ async function findConnectedSerial(device, services) {
  */
 async function waitForAdbAutoConnect(device) {
   const services = await getAdbMdnsServices(CONNECT_SERVICE);
-  const announced = services.some(service => service.address === device.address);
+  const announced = services.some(service => isSameEndpoint(service, device));
   const attempts = announced ? 4 : 1;
 
   for (let attempt = 0; attempt < attempts; attempt++) {

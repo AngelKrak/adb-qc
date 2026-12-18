@@ -198,12 +198,51 @@ async function getAdbMdnsServices(serviceType) {
  * @returns {string[]}
  */
 function parseConnectedSerials(output) {
+  return parseTransports(output)
+    .filter(transport => transport.state === 'device')
+    .map(transport => transport.serial);
+}
+
+/**
+ * Parses the output of `adb devices` into serials and their state.
+ * @param {string} output - The output of `adb devices`.
+ * @returns {Array<{serial: string, state: string}>} state is e.g. 'device', 'offline' or 'unauthorized'.
+ */
+function parseTransports(output) {
   return (output || '')
     .split('\n')
     .slice(1)
     .map(line => line.trim().split(/\s+/))
-    .filter(parts => parts[1] === 'device')
-    .map(parts => parts[0]);
+    .filter(parts => parts[0] && parts[1])
+    .map(([serial, state]) => ({ serial, state }));
+}
+
+/**
+ * Returns every device adb knows about, including offline ones.
+ * @returns {Promise<Array<{serial: string, state: string}>>}
+ */
+async function getTransports() {
+  try {
+    const { stdout } = await runAdb(['devices']);
+    return parseTransports(stdout);
+  } catch (error) {
+    return [];
+  }
+}
+
+/**
+ * Reads the hardware serial number of a connected device, which is the same for all its connections.
+ * @param {string} serial - The adb serial of the connection.
+ * @returns {Promise<string|null>}
+ */
+async function getHardwareSerial(serial) {
+  try {
+    // `adb get-serialno` answers with the connection's own serial, not the phone's.
+    const { stdout } = await runAdb(['-s', serial, 'shell', 'getprop', 'ro.serialno']);
+    return stdout.trim() || null;
+  } catch (error) {
+    return null;
+  }
 }
 
 /**
@@ -233,8 +272,70 @@ async function getDeviceModel(serial) {
   }
 }
 
+/**
+ * Extracts the IPv4 address from the output of `ip -4 addr show wlan0`.
+ * @param {string} output - The output of the command, run on the phone.
+ * @returns {string|null} The address, e.g. '192.168.1.19', or null if the phone has none.
+ */
+function parseWifiAddress(output) {
+  const match = /^\s*inet (\d{1,3}(?:\.\d{1,3}){3})\//m.exec(output || '');
+  return match ? match[1] : null;
+}
+
+/**
+ * Reads the Wi-Fi IPv4 address of a connected phone.
+ * @param {string} serial - The adb serial of the device.
+ * @returns {Promise<string|null>} The address, or null if the phone is not on Wi-Fi.
+ */
+async function getWifiAddress(serial) {
+  try {
+    const { stdout } = await runAdb(['-s', serial, 'shell', 'ip', '-4', 'addr', 'show', 'wlan0']);
+    return parseWifiAddress(stdout);
+  } catch (error) {
+    return null;
+  }
+}
+
+/**
+ * Restarts adbd on the phone listening on a fixed TCP port (`adb tcpip`).
+ * @param {string} serial - The adb serial of the device.
+ * @param {number} port - The port adbd will listen on.
+ * @returns {Promise<void>}
+ * @throws {Error} With adb's output when the phone refuses.
+ */
+async function enableTcpip(serial, port) {
+  await runAdb(['-s', serial, 'tcpip', String(port)]);
+}
+
+/**
+ * Takes adbd out of TCP/IP mode (`adb usb`), which restarts it. The connection to that serial is lost.
+ * @param {string} serial - The adb serial of the device.
+ * @returns {Promise<void>}
+ * @throws {Error} With adb's output when the phone refuses.
+ */
+async function disableTcpip(serial) {
+  await runAdb(['-s', serial, 'usb']);
+}
+
+/**
+ * Disconnects a network device from adb; errors are ignored because it may already be gone.
+ * @param {string} serial - The adb serial of the device.
+ * @returns {Promise<void>}
+ */
+async function disconnectDevice(serial) {
+  await runAdb(['disconnect', serial]).catch(() => {});
+}
+
 module.exports = {
   getDeviceModel,
+  parseTransports,
+  getTransports,
+  getHardwareSerial,
+  parseWifiAddress,
+  getWifiAddress,
+  enableTcpip,
+  disableTcpip,
+  disconnectDevice,
   runAdb,
   checkAdb,
   parseAdbVersion,

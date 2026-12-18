@@ -22,12 +22,49 @@ async function select(message, options) {
  */
 function chooseAction() {
   return select(t('menuTitle'), [
+    { label: t('menuDevices'), value: 'devices' },
     { label: t('menuQr'), value: 'qr' },
     { label: t('menuQrConnect'), value: 'qr_connect' },
     { label: t('menuPair'), value: 'pair' },
     { label: t('menuPairConnect'), value: 'pair_connect' },
+    { label: t('menuFixedPort'), value: 'fixed_port' },
     { label: t('menuConnect'), value: 'connect' }
   ]);
+}
+
+/**
+ * Asks which connected phone to switch to TCP/IP mode.
+ * @param {Array<{serial: string, model: string|null}>} devices - Phones connected to adb.
+ * @returns {Promise<string>} The adb serial of the chosen phone.
+ */
+function chooseFixedPortDevice(devices) {
+  return select(t('selectFixedPort'), devices.map(({ serial, model }) => ({
+    label: serial,
+    hint: model || '',
+    value: serial
+  })));
+}
+
+/**
+ * Asks which listed device to manage.
+ * @param {Array<{serial: string, hint: string}>} devices - The devices, with the text shown next to each serial.
+ * @returns {Promise<string|null>} The adb serial, or `null` to leave the list.
+ */
+function chooseListedDevice(devices) {
+  return select(t('devicesSelect'), [
+    ...devices.map(({ serial, hint }) => ({ label: serial, hint, value: serial })),
+    { label: t('devicesExit'), value: null }
+  ]);
+}
+
+/**
+ * Asks what to do with a listed device.
+ * @param {string} serial - The adb serial of the device, shown in the question.
+ * @param {Array<{label: string, value: string}>} actions - The actions, in order.
+ * @returns {Promise<string>} The `value` of the chosen action.
+ */
+function chooseDeviceAction(serial, actions) {
+  return select(t('deviceActionsTitle', { device: serial }), actions);
 }
 
 /**
@@ -137,6 +174,9 @@ async function askPort(address) {
 
 module.exports = {
   chooseAction,
+  chooseFixedPortDevice,
+  chooseListedDevice,
+  chooseDeviceAction,
   choosePairingDevice,
   chooseConnectOption,
   askPairingCode,
